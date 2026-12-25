@@ -15,6 +15,7 @@ import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
 import coil3.disk.directory
 import coil3.memory.MemoryCache
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.CachePolicy
 import coil3.request.allowHardware
 import coil3.request.crossfade
@@ -386,6 +387,7 @@ class App : Application(), SingletonImageLoader.Factory, Configuration.Provider 
         crossfade(true)
         allowHardware(Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
         components {
+          add(OkHttpNetworkFetcherFactory(callFactory = { echo.music.iad1tya.network.SharedHttpClient.images }))
           add(YouTubeThumbnailFallbackInterceptor())
           add(LocalAlbumArtFetcher.Factory())
         }

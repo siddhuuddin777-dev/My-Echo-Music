@@ -10,10 +10,8 @@ import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.serialization.kotlinx.json.json
 import java.util.concurrent.atomic.AtomicReference
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.selects.select
 import kotlinx.serialization.json.Json
 
@@ -82,36 +80,36 @@ object YouLyPlus {
     id: String? = null,
     isrc: String? = null,
   ): Result<String> = runCatching {
-    val scope = CoroutineScope(Dispatchers.IO)
-    val jobs = servers.map { server ->
-      server to scope.async { fetchFromServer(server, title, artist, duration, album, id, isrc) }
-    }
-
-    try {
-      // Poll until one server returns a usable result
-      val remaining = jobs.toMutableList()
-      while (remaining.isNotEmpty()) {
-        val (winServer, winLyrics) =
-          select {
-            remaining.forEach { (srv, deferred) ->
-              deferred.onAwait { response -> srv to response }
-            }
-          }
-        remaining.removeAll { it.first == winServer }
-
-        val lrc = winLyrics?.let { resp ->
-          resp.syncedLyrics?.takeIf { it.isNotBlank() }
-            ?: resp.lyrics?.convertToLrc()?.takeIf { it.isNotBlank() }
-            ?: resp.plainLyrics?.takeIf { it.isNotBlank() }
-        }
-        if (!lrc.isNullOrBlank()) {
-          lastWorkingServer.set(winServer)
-          return@runCatching lrc
-        }
+    kotlinx.coroutines.coroutineScope {
+      val jobs = servers.map { server ->
+        server to async(Dispatchers.IO) { fetchFromServer(server, title, artist, duration, album, id, isrc) }
       }
-      throw IllegalStateException("No lyrics found from any YouLyPlus server")
-    } finally {
-      scope.coroutineContext.cancelChildren()
+
+      try {
+        val remaining = jobs.toMutableList()
+        while (remaining.isNotEmpty()) {
+          val (winServer, winLyrics) =
+            select {
+              remaining.forEach { (srv, deferred) ->
+                deferred.onAwait { response -> srv to response }
+              }
+            }
+          remaining.removeAll { it.first == winServer }
+
+          val lrc = winLyrics?.let { resp ->
+            resp.syncedLyrics?.takeIf { it.isNotBlank() }
+              ?: resp.lyrics?.convertToLrc()?.takeIf { it.isNotBlank() }
+              ?: resp.plainLyrics?.takeIf { it.isNotBlank() }
+          }
+          if (!lrc.isNullOrBlank()) {
+            lastWorkingServer.set(winServer)
+            return@coroutineScope lrc
+          }
+        }
+        throw IllegalStateException("No lyrics found from any YouLyPlus server")
+      } finally {
+        jobs.forEach { it.second.cancel() }
+      }
     }
   }
 
@@ -128,29 +126,30 @@ object YouLyPlus {
     isrc: String? = null,
     callback: (String) -> Unit,
   ) {
-    val scope = CoroutineScope(Dispatchers.IO)
-    val jobs = servers.map { server ->
-      scope.async {
-        runCatching {
-          val response = fetchFromServer(server, title, artist, duration, album, id, isrc)
-          if (response != null) {
-            response.syncedLyrics?.takeIf { it.isNotBlank() }
-              ?: response.lyrics?.convertToLrc()?.takeIf { it.isNotBlank() }
-              ?: response.plainLyrics?.takeIf { it.isNotBlank() }
-          } else null
+    kotlinx.coroutines.coroutineScope {
+      val jobs = servers.map { server ->
+        async(Dispatchers.IO) {
+          runCatching {
+            val response = fetchFromServer(server, title, artist, duration, album, id, isrc)
+            if (response != null) {
+              response.syncedLyrics?.takeIf { it.isNotBlank() }
+                ?: response.lyrics?.convertToLrc()?.takeIf { it.isNotBlank() }
+                ?: response.plainLyrics?.takeIf { it.isNotBlank() }
+            } else null
+          }
+            .getOrNull()
         }
-          .getOrNull()
       }
-    }
-    try {
-      val remaining = jobs.toMutableList()
-      while (remaining.isNotEmpty()) {
-        val lrc = select { remaining.forEach { deferred -> deferred.onAwait { it } } }
-        remaining.removeAll { it.isCompleted }
-        if (!lrc.isNullOrBlank()) callback(lrc)
+      try {
+        val remaining = jobs.toMutableList()
+        while (remaining.isNotEmpty()) {
+          val lrc = select { remaining.forEach { deferred -> deferred.onAwait { it } } }
+          remaining.removeAll { it.isCompleted }
+          if (!lrc.isNullOrBlank()) callback(lrc)
+        }
+      } finally {
+        jobs.forEach { it.cancel() }
       }
-    } finally {
-      scope.coroutineContext.cancelChildren()
     }
   }
 

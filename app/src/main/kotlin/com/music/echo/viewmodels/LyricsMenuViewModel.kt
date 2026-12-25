@@ -20,7 +20,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 
 @HiltViewModel
 class LyricsMenuViewModel
@@ -31,8 +30,10 @@ constructor(
   private val networkConnectivity: NetworkConnectivityObserver,
 ) : ViewModel() {
   private var job: Job? = null
-  val results = MutableStateFlow(emptyList<LyricsResult>())
-  val isLoading = MutableStateFlow(false)
+  private val _results = MutableStateFlow(emptyList<LyricsResult>())
+  val results: StateFlow<List<LyricsResult>> = _results.asStateFlow()
+  private val _isLoading = MutableStateFlow(false)
+  val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
   private val _isNetworkAvailable = MutableStateFlow(false)
   val isNetworkAvailable: StateFlow<Boolean> = _isNetworkAvailable.asStateFlow()
@@ -66,15 +67,18 @@ constructor(
     duration: Int,
     album: String? = null,
   ) {
-    isLoading.value = true
-    results.value = emptyList()
+    _isLoading.value = true
+    _results.value = emptyList()
     job?.cancel()
     job =
       viewModelScope.launch(Dispatchers.IO) {
-        lyricsHelper.getAllLyrics(mediaId, title, artist, duration, album) { result ->
-          results.update { it + result }
+        try {
+          lyricsHelper.getAllLyrics(mediaId, title, artist, duration, album) { result ->
+            _results.update { it + result }
+          }
+        } finally {
+          _isLoading.value = false
         }
-        isLoading.value = false
       }
   }
 
@@ -87,16 +91,18 @@ constructor(
     mediaMetadata: MediaMetadata,
     lyricsEntity: LyricsEntity?,
   ) {
-    database.query {
-      lyricsEntity?.let(::delete)
-      val lyricsWithProvider = runBlocking { lyricsHelper.getLyrics(mediaMetadata) }
-      upsert(
-        LyricsEntity(
-          mediaMetadata.id,
-          lyricsWithProvider.lyrics ?: "",
-          lyricsWithProvider.providerName,
-        ),
-      )
+    viewModelScope.launch(Dispatchers.IO) {
+      val lyricsWithProvider = lyricsHelper.getLyrics(mediaMetadata)
+      database.query {
+        lyricsEntity?.let(::delete)
+        upsert(
+          LyricsEntity(
+            mediaMetadata.id,
+            lyricsWithProvider.lyrics ?: "",
+            lyricsWithProvider.providerName,
+          ),
+        )
+      }
     }
   }
 }

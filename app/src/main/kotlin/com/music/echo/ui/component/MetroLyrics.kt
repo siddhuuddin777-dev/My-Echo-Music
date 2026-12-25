@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
@@ -139,16 +140,20 @@ fun MetroLyricsLine(
   lyricsTextSize: Float = 34f,
   lyricsLineSpacing: Float = 1.21f,
   animationStyle: LyricsAnimationStyle = LyricsAnimationStyle.METRO_LYRICS,
+  lyricsGlowEnabled: Boolean? = null,
+  enableBlur: Boolean = true,
   modifier: Modifier = Modifier,
 ) {
   val isNothing = MaterialTheme.isNothingTheme
   val nothingTokens = MaterialTheme.nothing
-  val isPowerSaveMode by echo.music.iad1tya.ui.utils.rememberIsPowerSaveMode()
-  val (lyricsGlowEnabled) =
+  val isPowerSaveMode = echo.music.iad1tya.ui.utils.LocalIsPowerSaveMode.current
+  val prefGlowEnabled by
     rememberPreference(echo.music.iad1tya.constants.LyricsGlowEffectKey, true)
+  val effectiveGlowEnabled = lyricsGlowEnabled ?: prefGlowEnabled
   val (romanizeAsMain) = rememberPreference(LyricsRomanizeAsMainKey, false)
 
-  val romanizedTextState by entry.romanizedTextFlow.collectAsState()
+  val romanizedTextState by
+    entry.romanizedTextFlow.collectAsStateWithLifecycle(initialValue = entry.romanizedTextFlow.value)
   val isRomanizedAvailable = romanizedTextState != null
 
   val mainTextRaw =
@@ -191,7 +196,8 @@ fun MetroLyricsLine(
 
   val targetBlur =
     if (
-      !isNothing &&
+      enableBlur &&
+        !isNothing &&
         !isPowerSaveMode &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
         isSynced &&
@@ -311,7 +317,7 @@ fun MetroLyricsLine(
     if (
       !isNothing &&
         !isPowerSaveMode &&
-        lyricsGlowEnabled &&
+        effectiveGlowEnabled &&
         isSynced &&
         isActive &&
         !entry.isBackground
@@ -351,13 +357,15 @@ fun MetroLyricsLine(
           wordList.isNotEmpty() &&
           (!showRomanized || !romanizeAsMain || !isRomanizedAvailable || mainText == entry.text)
       ) {
-        wordList.mapIndexed { idx, word ->
-          MetroWordTimestamp(
-            text = word.text,
-            startTime = word.startTime,
-            endTime = word.endTime,
-            hasTrailingSpace = idx < wordList.size - 1,
-          )
+        remember(wordList) {
+          wordList.mapIndexed { idx, word ->
+            MetroWordTimestamp(
+              text = word.text,
+              startTime = word.startTime,
+              endTime = word.endTime,
+              hasTrailingSpace = idx < wordList.size - 1,
+            )
+          }
         }
       } else {
         remember(mainText, entry.time, nextEntryTime) {
@@ -419,6 +427,7 @@ fun MetroLyricsLine(
         focusedAlpha = focusedAlpha,
         alignment = agentTextAlign,
         animationStyle = animationStyle,
+        lyricsGlowEnabled = effectiveGlowEnabled && !isNothing && !isPowerSaveMode,
       )
     } else {
       Text(
@@ -449,7 +458,10 @@ fun MetroLyricsLine(
     }
 
     if (showTranslated) {
-      val translatedText by entry.translatedTextFlow.collectAsState()
+      val translatedText by
+        entry.translatedTextFlow.collectAsStateWithLifecycle(
+          initialValue = entry.translatedTextFlow.value,
+        )
       translatedText?.let { translated ->
         Text(
           text = translated,
@@ -479,6 +491,7 @@ private fun WordLevelCanvasLyrics(
   focusedAlpha: Float,
   alignment: TextAlign,
   animationStyle: LyricsAnimationStyle = LyricsAnimationStyle.METRO_LYRICS,
+  lyricsGlowEnabled: Boolean = true,
 ) {
   val isMetro = animationStyle == LyricsAnimationStyle.METRO_LYRICS
   val isApple =
@@ -496,16 +509,28 @@ private fun WordLevelCanvasLyrics(
   val density = LocalDensity.current
   val textMeasurer = rememberTextMeasurer()
   val glowPaint = remember { android.graphics.Paint().apply { isAntiAlias = true } }
+  val boldTypeface =
+    remember {
+      android.graphics.Typeface.create(
+        android.graphics.Typeface.DEFAULT,
+        android.graphics.Typeface.BOLD,
+      )
+    }
+  val blurFilterCache = remember { HashMap<Int, BlurMaskFilter>() }
 
   val playerConnection = LocalPlayerConnection.current
+  val isAppInForeground = echo.music.iad1tya.ui.utils.LocalIsAppInForeground.current
+  val isPlaying =
+    playerConnection?.isPlaying?.collectAsStateWithLifecycle()?.value ?: false
 
   var smoothPosition by remember { mutableLongStateOf(effectivePlaybackPosition + lyricsOffset) }
 
-  LaunchedEffect(isActiveLine) {
+  LaunchedEffect(isActiveLine, isPlaying, isAppInForeground) {
     if (isActiveLine && playerConnection != null) {
-
       var lastPlayerPos = playerConnection.player.currentPosition
       var lastUpdateTime = System.currentTimeMillis()
+      smoothPosition = lastPlayerPos + lyricsOffset
+      if (!isPlaying || !isAppInForeground) return@LaunchedEffect
 
       while (isActive) {
         withFrameMillis {
@@ -648,8 +673,9 @@ private fun WordLevelCanvasLyrics(
       }
 
     val letterLayouts =
-      remember(mainText, lyricStyle) {
-        mainText.map { textMeasurer.measure(it.toString(), lyricStyle) }
+      remember(mainText, lyricStyle, isActiveLine) {
+        if (isActiveLine) mainText.map { textMeasurer.measure(it.toString(), lyricStyle) }
+        else emptyList()
       }
 
     val useSafeRendering = remember(mainText) { mainText.containsComplexScript() }
@@ -661,9 +687,10 @@ private fun WordLevelCanvasLyrics(
           .graphicsLayer(clip = false),
     ) {
       if (mainText.isEmpty()) return@Canvas
-      if (!isActiveLine) {
+      if (!isActiveLine || letterLayouts.size != mainText.length) {
         drawText(layoutResult, color = lineColor)
       } else {
+        val frameWallTime = System.currentTimeMillis()
         if (useSafeRendering) {
 
           val (wordIdxMap, charInWordMap, wordLenMap) = charToWordData
@@ -840,13 +867,12 @@ private fun WordLevelCanvasLyrics(
               {
                 var waveOffset = 0f
                 if (isMetro && groupWord != null) {
-                  val wallTime = System.currentTimeMillis()
                   val timeInGroup = (smoothPosition - groupWord.groupStartMs).toFloat()
                   val timeToGroupEnd = (groupWord.groupEndMs - smoothPosition).toFloat()
                   val waveFade =
                     (timeInGroup / 200f).coerceIn(0f, 1f) * (timeToGroupEnd / 200f).coerceIn(0f, 1f)
                   if (waveFade > 0.01f) {
-                    waveOffset = sin(wallTime * 0.006f + i * 0.4f) * 3.24f * waveFade
+                    waveOffset = sin(frameWallTime * 0.006f + i * 0.4f) * 3.24f * waveFade
                   }
                 }
                 val liftY =
@@ -1043,7 +1069,8 @@ private fun WordLevelCanvasLyrics(
             } else 0f
 
           val shouldGlow =
-            (isMetro || isGlow || isKaraoke || isSlide || isApple || isFluid) &&
+            lyricsGlowEnabled &&
+              (isMetro || isGlow || isKaraoke || isSlide || isApple || isFluid) &&
               wordItem != null &&
               !isWordSung &&
               sungFactor > 0.001f
@@ -1098,7 +1125,6 @@ private fun WordLevelCanvasLyrics(
             {
               var waveOffset = 0f
               if (isMetro && groupWord != null) {
-                val wallTime = System.currentTimeMillis()
                 val adjSmoothPos = smoothPosition
                 val timeInGroup = (adjSmoothPos - groupWord.groupStartMs).toFloat()
                 val timeToGroupEnd = (groupWord.groupEndMs - adjSmoothPos).toFloat()
@@ -1108,7 +1134,7 @@ private fun WordLevelCanvasLyrics(
                   val waveSpeed = 0.006f
                   val waveHeight = 3.24f
                   val phaseOffset = i * 0.4f
-                  waveOffset = sin(wallTime * waveSpeed + phaseOffset) * waveHeight * waveFade
+                  waveOffset = sin(frameWallTime * waveSpeed + phaseOffset) * waveHeight * waveFade
                 }
               }
               val liftY =
@@ -1145,15 +1171,15 @@ private fun WordLevelCanvasLyrics(
                 val glowMultiplier = if (isGlow) 1.5f else 1.0f
                 val glowAlpha = ((if (isGlow) 0.5f else 0.35f) * impactFactor).coerceIn(0f, 0.6f)
                 val baseGlowRadius = 12.dp.toPx() * impactFactor * glowMultiplier
+                val radiusBucket = (baseGlowRadius / 2f).toInt().coerceAtLeast(1) * 2
                 drawIntoCanvas { canvas ->
-                  glowPaint.maskFilter = BlurMaskFilter(baseGlowRadius, BlurMaskFilter.Blur.NORMAL)
+                  glowPaint.maskFilter =
+                    blurFilterCache.getOrPut(radiusBucket) {
+                      BlurMaskFilter(radiusBucket.toFloat(), BlurMaskFilter.Blur.NORMAL)
+                    }
                   glowPaint.color = expressiveAccent.copy(alpha = glowAlpha).toArgb()
                   glowPaint.textSize = lyricStyle.fontSize.toPx()
-                  glowPaint.typeface =
-                    android.graphics.Typeface.create(
-                      android.graphics.Typeface.DEFAULT,
-                      android.graphics.Typeface.BOLD,
-                    )
+                  glowPaint.typeface = boldTypeface
                   canvas.nativeCanvas.drawText(
                     letterLayouts[i].layoutInput.text.text,
                     0f,

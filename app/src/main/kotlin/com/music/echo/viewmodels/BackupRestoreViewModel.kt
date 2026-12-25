@@ -29,6 +29,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 
+@androidx.compose.runtime.Immutable
 data class CsvImportState(
   val previewRows: List<List<String>> = emptyList(),
   val artistColumnIndex: Int = 0,
@@ -37,6 +38,7 @@ data class CsvImportState(
   val hasHeader: Boolean = true,
 )
 
+@androidx.compose.runtime.Immutable
 data class ConvertedSongLog(
   val title: String,
   val artists: String,

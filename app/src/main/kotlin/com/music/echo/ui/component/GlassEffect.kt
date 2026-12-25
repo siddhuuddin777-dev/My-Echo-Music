@@ -2,6 +2,7 @@
 package echo.music.iad1tya.ui.component
 
 import android.os.Build
+import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -136,7 +137,24 @@ fun Modifier.liquidGlass(
   blurRadiusDp: Float = config.blurRadius,
 ): Modifier {
   if (!isGlassSupported()) return this
-  val isPowerSaveMode = echo.music.iad1tya.ui.utils.rememberIsPowerSaveMode().value
+  val isPowerSaveMode = echo.music.iad1tya.ui.utils.LocalIsPowerSaveMode.current
+  val isLightSurface = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+  // Apple's glass is a light material on light content and dark on dark; honor an
+  // explicit user color, otherwise follow the theme.
+  val surfaceTintColor =
+    if (config.surfaceTintColor.isSpecified) {
+      config.surfaceTintColor
+    } else if (isLightSurface) {
+      Color(0xFFFAFAFA)
+    } else {
+      Color(0xFF121212)
+    }
+
+  if (isPowerSaveMode) {
+    val flatColor = if (isLightSurface) Color(0xFFF2F2F7) else Color.Black
+    return this.background(flatColor, shape)
+  }
+
   val backdrop = LocalAppBackdrop.current
   val density = LocalDensity.current
   val resolutionScale = glassResolutionScale(blurRadiusDp)
@@ -146,16 +164,6 @@ fun Modifier.liquidGlass(
   val saturation = glassSaturation(config.vibrancy)
   val lensHeightPx = with(density) { (config.lensHeight * LENS_MAX_DP).dp.toPx() } * resolutionScale
   val lensAmountPx = with(density) { (config.lensAmount * LENS_MAX_DP).dp.toPx() } * resolutionScale
-  // Apple's glass is a light material on light content and dark on dark; honor an
-  // explicit user color, otherwise follow the theme.
-  val surfaceTintColor =
-    if (config.surfaceTintColor.isSpecified) {
-      config.surfaceTintColor
-    } else if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
-      Color(0xFFFAFAFA)
-    } else {
-      Color(0xFF121212)
-    }
 
   return drawBackdrop(
     backdrop = backdrop,
@@ -169,7 +177,6 @@ fun Modifier.liquidGlass(
       }
       if (
         applyEdgeEffects &&
-          !isPowerSaveMode &&
           Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
           (lensHeightPx > 0f || lensAmountPx > 0f)
       ) {

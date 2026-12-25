@@ -230,8 +230,8 @@ fun PodcastVideoScreen(navController: NavController) {
   }
 
   val okHttpClient = remember {
-    OkHttpClient.Builder()
-      .proxy(YouTube.proxy)
+    echo.music.iad1tya.network.SharedHttpClient.base
+      .newBuilder()
       .addInterceptor { chain ->
         val request = chain.request()
         val host = request.url.host

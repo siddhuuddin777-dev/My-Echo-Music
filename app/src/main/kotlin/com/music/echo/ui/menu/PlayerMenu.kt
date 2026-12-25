@@ -161,9 +161,11 @@ fun PlayerMenu(
           }
         }
       }
-    context.registerReceiver(
+    androidx.core.content.ContextCompat.registerReceiver(
+      context,
       volumeChangeReceiver,
       android.content.IntentFilter("android.media.VOLUME_CHANGED_ACTION"),
+      androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
     )
     onDispose { context.unregisterReceiver(volumeChangeReceiver) }
   }

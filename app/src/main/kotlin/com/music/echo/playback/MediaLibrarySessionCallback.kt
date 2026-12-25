@@ -101,8 +101,13 @@ constructor(
   val downloadUtil: DownloadUtil,
   private val podcastShows: PodcastShowStore,
 ) : MediaLibrarySession.Callback {
-  private val scope = CoroutineScope(Dispatchers.Main) + Job()
+  private val scope = CoroutineScope(Dispatchers.Main + kotlinx.coroutines.SupervisorJob())
   lateinit var service: MusicService
+
+  fun release() {
+    librarySession = null
+    scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+  }
   var toggleLike: () -> Unit = {}
   var toggleStartRadio: () -> Unit = {}
   /** Mix on or off for the queue playing (the switch in the queue sheet), from the car. */
@@ -363,7 +368,7 @@ constructor(
       return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_PERMISSION_DENIED))
     }
     // A button left on screen must not seek inside a song or change the podcast speed.
-    if (customCommand.customAction in EPISODE_PLAYER_COMMANDS && !service.isCurrentEpisode) {
+    if (customCommand.customAction in EPISODE_PLAYER_COMMANDS && (!::service.isInitialized || !service.isCurrentEpisode)) {
       return Futures.immediateFuture(SessionResult(SessionError.ERROR_INVALID_STATE))
     }
     if (isItemCommand) {
@@ -430,6 +435,7 @@ constructor(
 
   /** Browse action: like / unlike the song behind [mediaId]. */
   private suspend fun likeItem(mediaId: String): Boolean {
+    if (!::service.isInitialized) return false
     val song = ensureSongInDatabase(mediaId) ?: return false
     service.toggleLike(song.id)
     return true
@@ -437,6 +443,7 @@ constructor(
 
   /** Browse action: queue the song behind [mediaId] right after the current one. */
   private suspend fun playItemNext(mediaId: String): Boolean {
+    if (!::service.isInitialized) return false
     val item = ensureSongInDatabase(mediaId)?.toMediaItem() ?: return false
     // Through the service, which keeps shuffle order, duplicates and Cast in sync.
     withContext(Dispatchers.Main) { service.playNext(listOf(item)) }
@@ -1186,6 +1193,7 @@ constructor(
   private suspend fun currentOrSuggestedQueue(): MediaItemsWithStartPosition? {
     val current =
       withContext(Dispatchers.Main) {
+        if (!::service.isInitialized) return@withContext null
         val player = service.player
         if (player.mediaItemCount <= 0) {
           null

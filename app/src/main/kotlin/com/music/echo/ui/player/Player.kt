@@ -174,7 +174,7 @@ import coil3.compose.AsyncImage
 import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
-import coil3.size.Size as CoilSize
+import coil3.request.crossfade
 import coil3.toBitmap
 import com.music.echo.ui.component.BitPerfectBadge
 import com.music.innertube.models.PODCAST_BROWSE_PREFIX
@@ -253,7 +253,7 @@ import echo.music.iad1tya.ui.theme.isNothingTheme
 import echo.music.iad1tya.ui.theme.nothing
 import echo.music.iad1tya.ui.utils.ShowMediaInfo
 import echo.music.iad1tya.ui.utils.ShowOffsetDialog
-import echo.music.iad1tya.ui.utils.rememberIsPowerSaveMode
+import echo.music.iad1tya.ui.utils.LocalIsPowerSaveMode
 import echo.music.iad1tya.utils.PodcastProgress
 import echo.music.iad1tya.utils.dataStore
 import echo.music.iad1tya.utils.isLocalMediaId
@@ -364,11 +364,12 @@ fun BottomSheetPlayer(
   val nothingTokens = MaterialTheme.nothing
   val isCyberpunk = MaterialTheme.isCyberpunkTheme
   val cyberTokens = MaterialTheme.cyberpunk
-  val isPowerSaveMode by rememberIsPowerSaveMode()
+  val isPowerSaveMode = echo.music.iad1tya.ui.utils.LocalIsPowerSaveMode.current
+  val isAppInForeground = echo.music.iad1tya.ui.utils.LocalIsAppInForeground.current
   val playerBackgroundPref by
     rememberEnumPreference(
       key = PlayerBackgroundStyleKey,
-      defaultValue = PlayerBackgroundStyle.LIVE_MESH,
+      defaultValue = PlayerBackgroundStyle.APPLE_MUSIC,
     )
   val playerBackground =
     if (isNothing || isCyberpunk || isPowerSaveMode) PlayerBackgroundStyle.DEFAULT
@@ -771,7 +772,12 @@ fun BottomSheetPlayer(
           addAction("android.media.AUDIO_BECOMING_NOISY")
         }
 
-      context.registerReceiver(receiver, filter)
+      androidx.core.content.ContextCompat.registerReceiver(
+        context,
+        receiver,
+        filter,
+        androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+      )
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && callback != null) {
         audioManager.registerAudioDeviceCallback(callback, Handler(Looper.getMainLooper()))
       }
@@ -803,7 +809,12 @@ fun BottomSheetPlayer(
           }
         }
       val filter = IntentFilter("android.media.VOLUME_CHANGED_ACTION")
-      context.registerReceiver(receiver, filter)
+      androidx.core.content.ContextCompat.registerReceiver(
+        context,
+        receiver,
+        filter,
+        androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+      )
       awaitDispose { context.unregisterReceiver(receiver) }
     }
 
@@ -1363,7 +1374,7 @@ fun BottomSheetPlayer(
               ) { colors ->
                 if (colors.isNotEmpty()) {
                   val progressState = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-                  val shouldAnimateGlow = isPlaying && showCanvas && !isPowerSaveMode
+                  val shouldAnimateGlow = isPlaying && showCanvas && !isPowerSaveMode && isAppInForeground
                   LaunchedEffect(shouldAnimateGlow) {
                     if (!shouldAnimateGlow) return@LaunchedEffect
                     var lastFrameNanos = 0L
@@ -1536,7 +1547,7 @@ fun BottomSheetPlayer(
                         ImageRequest.Builder(context)
                           .data(thumbnailUrl)
                           .size(128, 128)
-                          .allowHardware(false)
+                          .allowHardware(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
                           .build(),
                       contentDescription = null,
                       contentScale = ContentScale.Crop,
@@ -1578,7 +1589,8 @@ fun BottomSheetPlayer(
                         model =
                           ImageRequest.Builder(context)
                             .data(thumbnailUrl)
-                            .size(CoilSize.ORIGINAL)
+                            .size(1080, 1080)
+                            .crossfade(true)
                             .build(),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
@@ -1617,11 +1629,12 @@ fun BottomSheetPlayer(
             PlayerBackgroundStyle.LIQUID_GLASS -> {
               // Drive continuous rotations via frame clock into mutable floats read only inside
               // graphicsLayer lambdas so 120Hz playback triggers zero Compose recompositions and
-              // pauses cleanly when playback pauses or the sheet collapses.
+              // pauses cleanly when playback pauses, the sheet collapses, or the screen turns off.
               val anchorRotation = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
               val fastRotation = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
               val slowRotation = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-              val shouldAnimateCanvas = isPlaying && showCanvas && !isPowerSaveMode
+              val shouldAnimateCanvas =
+                isPlaying && showCanvas && !isPowerSaveMode && isAppInForeground
 
               LaunchedEffect(shouldAnimateCanvas) {
                 if (!shouldAnimateCanvas) return@LaunchedEffect
@@ -3349,18 +3362,28 @@ fun BottomSheetPlayer(
                   label = "cookieIndent",
                 )
 
-              val infiniteTransition = rememberInfiniteTransition(label = "rotation")
-              val rotation by
-                infiniteTransition.animateFloat(
-                  initialValue = 0f,
-                  targetValue = 360f,
-                  animationSpec =
-                    infiniteRepeatable(
-                      animation = tween(8000, easing = LinearEasing),
-                      repeatMode = RepeatMode.Restart,
-                    ),
-                  label = "rotation",
-                )
+              val rotation =
+                if (
+                  wavyPlayPause &&
+                    effectiveIsPlaying &&
+                    isAppInForeground &&
+                    !isPowerSaveMode &&
+                    !isNothing
+                ) {
+                  val infiniteTransition = rememberInfiniteTransition(label = "rotation")
+                  infiniteTransition.animateFloat(
+                    initialValue = 0f,
+                    targetValue = 360f,
+                    animationSpec =
+                      infiniteRepeatable(
+                        animation = tween(8000, easing = LinearEasing),
+                        repeatMode = RepeatMode.Restart,
+                      ),
+                    label = "rotation",
+                  ).value
+                } else {
+                  0f
+                }
 
               FilledIconButton(
                 onClick = {

@@ -292,7 +292,6 @@ class MainActivity : ComponentActivity() {
 
   @Inject
   lateinit var listenTogetherManager: echo.music.iad1tya.listentogether.ListenTogetherManager
-  private lateinit var navController: NavHostController
   private var pendingIntent: Intent? = null
 
   private var playerConnection by mutableStateOf<PlayerConnection?>(null)
@@ -315,6 +314,7 @@ class MainActivity : ComponentActivity() {
       override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
         if (service is MusicBinder) {
           try {
+            playerConnection?.dispose()
             playerConnection =
               PlayerConnection(this@MainActivity, service, database, lifecycleScope)
             Timber.tag("MainActivity").d("PlayerConnection created successfully")
@@ -326,6 +326,7 @@ class MainActivity : ComponentActivity() {
             lifecycleScope.launch {
               delay(500)
               try {
+                playerConnection?.dispose()
                 playerConnection =
                   PlayerConnection(this@MainActivity, service, database, lifecycleScope)
                 listenTogetherManager.setPlayerConnection(playerConnection)
@@ -408,7 +409,9 @@ class MainActivity : ComponentActivity() {
   override fun onDestroy() {
     super.onDestroy()
     val wasPlaying = playerConnection?.isPlaying?.value == true
-    listenTogetherManager.setPlayerConnection(null)
+    if (isFinishing) {
+      listenTogetherManager.setPlayerConnection(null)
+    }
     playerConnection?.dispose()
     if (dataStore.get(StopMusicOnTaskClearKey, false) && wasPlaying && isFinishing) {
       stopService(Intent(this, MusicService::class.java))
@@ -419,16 +422,8 @@ class MainActivity : ComponentActivity() {
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     setIntent(intent)
-    if (::navController.isInitialized) {
-      handleDeepLinkIntent(intent, navController)
-      handleRecognitionIntent(intent, navController)
-      handleAssistantSearchIntent(intent, navController)
-    } else {
-      pendingIntent = intent
-    }
+    pendingIntent = intent
   }
-
-  private var isPlaying = false
 
   override fun startForegroundService(service: Intent): android.content.ComponentName? {
     return try {
@@ -1188,7 +1183,7 @@ class MainActivity : ComponentActivity() {
           if (inSearchScreen) {
             val searchQuery =
               withContext(Dispatchers.IO) {
-                val rawQuery = navBackStackEntry?.arguments?.getString("query")!!
+                val rawQuery = navBackStackEntry?.arguments?.getString("query").orEmpty()
                 try {
                   URLDecoder.decode(rawQuery, "UTF-8")
                 } catch (e: IllegalArgumentException) {
@@ -1350,11 +1345,15 @@ class MainActivity : ComponentActivity() {
         val (liquidGlassNavBarEnabled) =
           rememberPreference(LiquidGlassNavBarEnabledKey, defaultValue = true)
 
+        val isPowerSaveMode by echo.music.iad1tya.ui.utils.rememberIsPowerSaveMode()
+        val isAppInForeground by echo.music.iad1tya.ui.utils.rememberIsAppInForeground()
+
         val glassEffectConfig =
           remember(
             isNothingTheme,
+            isCyberpunkTheme,
+            isPowerSaveMode,
             liquidGlassGlobalEnabled,
-            useFloatingNavBar,
             liquidGlassVibrancy,
             liquidGlassBlurRadius,
             liquidGlassLensHeight,
@@ -1368,7 +1367,7 @@ class MainActivity : ComponentActivity() {
             liquidGlassMiniPlayerEnabled,
             liquidGlassNavBarEnabled,
           ) {
-            if (isNothingTheme) {
+            if (isNothingTheme || isCyberpunkTheme || isPowerSaveMode) {
               GlassEffectConfig(
                 globalEnabled = false,
                 playerEnabled = false,
@@ -1439,6 +1438,8 @@ class MainActivity : ComponentActivity() {
         }
 
         CompositionLocalProvider(
+          echo.music.iad1tya.ui.utils.LocalIsPowerSaveMode provides isPowerSaveMode,
+          echo.music.iad1tya.ui.utils.LocalIsAppInForeground provides isAppInForeground,
           LocalHapticFeedback provides customHapticFeedback,
           LocalGlassEffectConfig provides glassEffectConfig,
           LocalAppBackdrop provides appBackdrop,
@@ -1828,8 +1829,7 @@ class MainActivity : ComponentActivity() {
                               if (
                                 progress > 0f ||
                                   useFloatingNavBar ||
-                                  !shouldShowNavigationBar ||
-                                  (useNewMiniPlayerDesign && !shouldShowNavigationBar)
+                                  !shouldShowNavigationBar
                               )
                                 0f
                               else 1f
@@ -1874,8 +1874,7 @@ class MainActivity : ComponentActivity() {
                           if (
                             progress > 0f ||
                               useFloatingNavBar ||
-                              !shouldShowNavigationBar ||
-                              (useNewMiniPlayerDesign && !shouldShowNavigationBar)
+                              !shouldShowNavigationBar
                           )
                             0f
                           else 1f
@@ -2037,9 +2036,6 @@ class MainActivity : ComponentActivity() {
                           ) ||
                             glassEffectConfig.isEnabledFor(
                               echo.music.iad1tya.ui.component.GlassComponent.MINI_PLAYER,
-                            ) ||
-                            glassEffectConfig.isEnabledFor(
-                              echo.music.iad1tya.ui.component.GlassComponent.PLAYER,
                             )
                         ) {
                           Modifier.layerBackdrop(appBackdrop)

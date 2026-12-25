@@ -70,7 +70,7 @@ jobs:
           :playback:testGmsDebugUnitTest \
           :core:testDebugUnitTest \
           :lyrics:testDebugUnitTest \
-          :app:testUniversalGmsDebugUnitTest
+          :app:testArm64GmsDebugUnitTest
 
     - name: Decode Release Keystore
       if: ${{ env.KEYSTORE_BASE64 != '' }}
@@ -106,6 +106,19 @@ jobs:
         chmod +x gradlew
         ./gradlew assembleArm64GmsRelease
 
+    - name: Verify arm64-v8a Only APK
+      run: |
+        set -euo pipefail
+        APK_PATH=$(find app/build/outputs/apk -type f -name "*release*.apk" | head -n 1)
+        echo "Inspecting $APK_PATH ($(du -h "$APK_PATH" | cut -f1))"
+        ABIS=$(unzip -l "$APK_PATH" | awk '{print $4}' | grep '^lib/' | cut -d/ -f2 | sort -u)
+        echo "Bundled ABIs:"
+        echo "$ABIS"
+        if echo "$ABIS" | grep -vq '^arm64-v8a$'; then
+          echo "ERROR: Unexpected non-arm64-v8a ABI found in APK!"
+          exit 1
+        fi
+
     - name: Upload arm64-v8a Release APK Artifact
       uses: actions/upload-artifact@v7
       with:
@@ -131,8 +144,9 @@ jobs:
         TAG="${INPUT_TAG:-personal-v${VERSION_NAME}-build-${{ github.run_number }}}"
         ASSET_NAME="Echo-Music-Personal-v${VERSION_NAME}-arm64-v8a-release.apk"
         cp "$APK_PATH" "$ASSET_NAME"
+        APK_SIZE=$(du -h "$ASSET_NAME" | cut -f1)
         TITLE="Echo Music Personal v${VERSION_NAME} (arm64-v8a, build #${{ github.run_number }})"
-        NOTES="Personal arm64-v8a release build from commit \`${{ github.sha }}\` (branch \`${{ github.ref_name }}\`).\n\nIncludes Apple Music UI polish, GPU-accelerated dynamic canvas with Battery Saver AMOLED #000000 fallback, floating squircle MiniPlayer & frosted glass dock, 120Hz spring transitions, word-by-word synced lyrics with glow/blur, and crisp haptics."
+        NOTES="Optimized personal arm64-v8a release build (${APK_SIZE}) from commit \`${{ github.sha }}\` (branch \`${{ github.ref_name }}\`).\n\n### Highlights\n- **Stability & R8 Full Mode**: Fixed MusicService lateinit initialization order (\`ipVersion\`, \`audioQuality\`, \`playerVolume\`, \`connectivityManager\`), crossed \`isFirstQualityEmit\` collector bug, PlayerConnection/MediaLibrarySessionCallback/BluetoothAudioTracker/executor leaks, Room-blocking \`runBlocking\` in LyricsMenuViewModel, and added complete R8 full-mode rules (Hilt, Media3, serialization, NativeDspBridge JNI, anonymous WebView JS interfaces, GMS Location).\n- **120Hz Smoothness & Low Power**: Shared HTTP/2 OkHttpClient with connection pooling + TTL DNS cache wired to Coil, ExoPlayer & video canvas; tuned DefaultLoadControl (30s/60s, 1000ms start, 2000ms rebuffer, 16MB cap); AudioOffloadPolicy (auto-off during Glyph/visualizer/crossfade/automix); instant BT/BLE disconnect auto-pause; root \`LocalIsPowerSaveMode\` (#000000 AMOLED fallback) & \`LocalIsAppInForeground\` (background/screen-off animation pause); Compose stability config + @Immutable models; downsampled Coil caching.\n- **Apple Music Redesign & Lyrics Fixes**: #FA2D48 accent, SF-style typography with tabular timestamps, 12dp–16dp rounded artwork, APPLE_MUSIC default canvas, METRO_LYRICS default word-by-word glow with fixed Canvas glow gating, cached Paint/Typeface/BlurMaskFilter, active-only glyph layout measurement, and structured LyricsHelper/YouLyPlus concurrency.\n- **Cleanup**: Removed 27 dead Kotlin files, 8.7 MB unused ONNX model, 3.6 MB orphaned mipmap icons, 42 unused drawables, dead layout/raw/values/xml files, unused Gradle dependencies, and obsolete C++ directories."
         if gh release view "$TAG" >/dev/null 2>&1; then
           gh release upload "$TAG" "$ASSET_NAME" --clobber
         else

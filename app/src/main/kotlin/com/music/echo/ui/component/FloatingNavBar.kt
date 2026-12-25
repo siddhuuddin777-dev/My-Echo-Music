@@ -137,7 +137,7 @@ fun AppFloatingNavBar(
 
   val inlineAccessorySurfaceModifier =
     when {
-      isCyberpunk -> Modifier.border(1.dp, cyber.glowBorder, inlineAccessoryShape)
+      isCyberpunk -> Modifier.border(1.dp, cyber.glowBorder, cyber.cardShape)
       isNothing -> Modifier.border(1.dp, tokens.border, inlineAccessoryShape)
       useGlass ->
         Modifier.liquidGlass(config = glassConfig, shape = inlineAccessoryShape)
@@ -147,7 +147,7 @@ fun AppFloatingNavBar(
 
   val expandedAccessorySurfaceModifier =
     when {
-      isCyberpunk -> Modifier.border(1.dp, cyber.glowBorder, expandedAccessoryShape)
+      isCyberpunk -> Modifier.border(1.dp, cyber.glowBorder, cyber.cardShape)
       isNothing -> Modifier.border(1.dp, tokens.border, expandedAccessoryShape)
       useGlass ->
         Modifier.liquidGlass(config = glassConfig, shape = expandedAccessoryShape)
@@ -165,6 +165,7 @@ fun AppFloatingNavBar(
 
   val accessoryContentColor =
     when {
+      isCyberpunk -> cyber.textPrimary
       isNothing -> tokens.textPrimary
       useGlass -> adaptiveTextColor
       pureBlack -> Color.White
@@ -223,7 +224,12 @@ fun AppFloatingNavBar(
     expandedAccessory = expandedAccessory,
     shapes =
       FloatingTabBarDefaults.shapes(
-        accessoryShape = if (isNothing) RoundedCornerShape(100) else expandedAccessoryShape,
+        accessoryShape =
+          when {
+            isCyberpunk -> cyber.cardShape
+            isNothing -> RoundedCornerShape(100)
+            else -> expandedAccessoryShape
+          },
       ),
     colors =
       FloatingTabBarDefaults.colors(
@@ -250,6 +256,7 @@ fun AppFloatingNavBar(
         onMusicRecognitionClick,
         musicRecognitionContentDescription,
         isNothing,
+        isCyberpunk,
         accessoryMotionModifier,
       ),
   ) {

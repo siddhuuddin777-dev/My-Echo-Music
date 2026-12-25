@@ -79,12 +79,14 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 
+@androidx.compose.runtime.Immutable
 data class DailyDiscoverItem(
   val seed: Song,
   val recommendation: YTItem,
   val relatedEndpoint: BrowseEndpoint?,
 )
 
+@androidx.compose.runtime.Immutable
 data class CommunityPlaylistItem(val playlist: PlaylistItem, val songs: List<SongItem>)
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -1138,6 +1140,7 @@ constructor(
           }) ?: false
         }
         .distinctUntilChanged()
+        .drop(1)
         .collect {
           if (YouTube.cookie != null && accountPlaylists.value != null) {
             loadAccountPlaylists()

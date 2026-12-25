@@ -60,6 +60,7 @@ constructor(
   }
 }
 
+@androidx.compose.runtime.Immutable
 data class LocalSongsScanState(
   val isScanning: Boolean = false,
   val lastSummary: LocalSongScanSummary? = null,

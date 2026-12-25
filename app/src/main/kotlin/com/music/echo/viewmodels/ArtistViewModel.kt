@@ -119,54 +119,55 @@ constructor(
     }
   }
 
+  private var fetchJob: kotlinx.coroutines.Job? = null
+
   fun fetchArtistsFromYTM() {
     if (artistId.startsWith("LOCAL_ARTIST_")) return
-    viewModelScope.launch {
-      val hideExplicit = context.dataStore.get(HideExplicitKey, false)
-      val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
-      val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false)
-      YouTube.artist(artistId)
-        .onSuccess { page ->
-          val filteredSections =
-            page.sections
-              .map { section ->
-                section.copy(
-                  items =
-                    section.items
-                      .filterExplicit(hideExplicit)
-                      .filterVideoSongs(hideVideoSongs)
-                      .filterYoutubeShorts(hideYoutubeShorts),
-                )
-              }
-              .filter { section -> section.items.isNotEmpty() }
-
-          artistPage = page.copy(sections = filteredSections)
-
-          val topSongsSection =
-            page.sections.find { it.items.firstOrNull() is com.music.innertube.models.SongItem }
-          // The first top song with an Apple Music canvas, a short looping video made to stand
-          // behind the song: the search went on through every song, so the video and the song it
-          // plays were those of the last one found. A YouTube music video is not used: cropped to
-          // the header it showed stretched, letterboxed frames, and it streamed a whole video.
-          topSongsSection?.items?.forEach { item ->
-            if (_artistVideoUrl.value != null) return@forEach
-            if (item is com.music.innertube.models.SongItem) {
-              val canvasUrl =
-                AppleMusicCanvasProvider.getBySongArtist(
-                    song = item.title,
-                    artist = page.artist?.title ?: "",
+    fetchJob?.cancel()
+    fetchJob =
+      viewModelScope.launch {
+        val hideExplicit = context.dataStore.get(HideExplicitKey, false)
+        val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
+        val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false)
+        YouTube.artist(artistId)
+          .onSuccess { page ->
+            val filteredSections =
+              page.sections
+                .map { section ->
+                  section.copy(
+                    items =
+                      section.items
+                        .filterExplicit(hideExplicit)
+                        .filterVideoSongs(hideVideoSongs)
+                        .filterYoutubeShorts(hideYoutubeShorts),
                   )
-                  ?.preferredAnimationUrl
+                }
+                .filter { section -> section.items.isNotEmpty() }
 
-              if (canvasUrl != null) {
-                _artistVideoUrl.value = canvasUrl
-                _artistVideoSong.value = item
-                return@forEach
+            artistPage = page.copy(sections = filteredSections)
+
+            val topSongsSection =
+              page.sections.find { it.items.firstOrNull() is com.music.innertube.models.SongItem }
+            if (_artistVideoUrl.value == null && topSongsSection != null) {
+              for (item in topSongsSection.items) {
+                if (item is com.music.innertube.models.SongItem) {
+                  val canvasUrl =
+                    AppleMusicCanvasProvider.getBySongArtist(
+                        song = item.title,
+                        artist = page.artist?.title ?: "",
+                      )
+                      ?.preferredAnimationUrl
+
+                  if (canvasUrl != null) {
+                    _artistVideoUrl.value = canvasUrl
+                    _artistVideoSong.value = item
+                    break
+                  }
+                }
               }
             }
           }
-        }
-        .onFailure { reportException(it) }
-    }
+          .onFailure { reportException(it) }
+      }
   }
 }

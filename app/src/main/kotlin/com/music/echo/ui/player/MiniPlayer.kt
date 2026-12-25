@@ -1288,6 +1288,11 @@ private fun MiniPlayerBackgroundLayer(
   gradientColors: List<Color>,
 ) {
   val context = LocalContext.current
+  val isPowerSaveMode = echo.music.iad1tya.ui.utils.LocalIsPowerSaveMode.current
+  if (isPowerSaveMode) {
+    Box(modifier = Modifier.fillMaxSize().background(Color.Black))
+    return
+  }
 
   when (style) {
     PlayerBackgroundStyle.BLUR -> {
@@ -1313,25 +1318,33 @@ private fun MiniPlayerBackgroundLayer(
       }
     }
     PlayerBackgroundStyle.GLOW_ANIMATED -> {
-      if (gradientColors.isNotEmpty()) {
-        val infiniteTransition = rememberInfiniteTransition(label = "GlowAnimation")
-        val progress =
-          infiniteTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec =
-              infiniteRepeatable(
-                animation = tween(20000, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-              ),
-            label = "glowProgress",
-          )
+      val isPowerSave = echo.music.iad1tya.ui.utils.LocalIsPowerSaveMode.current
+      val isInForeground = echo.music.iad1tya.ui.utils.LocalIsAppInForeground.current
+      if (isPowerSave) {
+        Box(modifier = Modifier.fillMaxSize().background(Color.Black))
+      } else if (gradientColors.isNotEmpty()) {
+        val progressValue =
+          if (isInForeground) {
+            val infiniteTransition = rememberInfiniteTransition(label = "GlowAnimation")
+            infiniteTransition.animateFloat(
+              initialValue = 0f,
+              targetValue = 1f,
+              animationSpec =
+                infiniteRepeatable(
+                  animation = tween(20000, easing = LinearEasing),
+                  repeatMode = RepeatMode.Restart,
+                ),
+              label = "glowProgress",
+            ).value
+          } else {
+            0f
+          }
 
         val colors = gradientColors
         Box(
           modifier =
             Modifier.fillMaxSize().drawBehind {
-              val p = progress.value
+              val p = progressValue
               val width = size.width
               val height = size.height
 
@@ -1378,45 +1391,58 @@ private fun MiniPlayerBackgroundLayer(
       }
     }
     PlayerBackgroundStyle.LIVE_MESH -> {
-      val infiniteTransition = rememberInfiniteTransition(label = "liveMesh")
-      val rotation =
-        infiniteTransition.animateFloat(
-          initialValue = 0f,
-          targetValue = 360f,
-          animationSpec =
-            infiniteRepeatable(
-              animation = tween(60000, easing = LinearEasing),
-              repeatMode = RepeatMode.Restart,
-            ),
-          label = "rotation",
-        )
+      val isPowerSave = echo.music.iad1tya.ui.utils.LocalIsPowerSaveMode.current
+      val isInForeground = echo.music.iad1tya.ui.utils.LocalIsAppInForeground.current
+      if (isPowerSave) {
+        Box(modifier = Modifier.fillMaxSize().background(Color.Black))
+      } else {
+        val rotationValue =
+          if (isInForeground) {
+            val infiniteTransition = rememberInfiniteTransition(label = "liveMesh")
+            infiniteTransition.animateFloat(
+              initialValue = 0f,
+              targetValue = 360f,
+              animationSpec =
+                infiniteRepeatable(
+                  animation = tween(60000, easing = LinearEasing),
+                  repeatMode = RepeatMode.Restart,
+                ),
+              label = "rotation",
+            ).value
+          } else {
+            0f
+          }
 
-      Box(
-        modifier =
-          Modifier.fillMaxSize().graphicsLayer {
-            scaleX = 1.5f
-            scaleY = 1.5f
-          },
-      ) {
-        val matrix = remember { ColorMatrix().apply { setToSaturation(1.6f) } }
-        AsyncImage(
-          model =
-            ImageRequest.Builder(context)
-              .data(mediaMetadata?.thumbnailUrl)
-              .size(128, 128)
-              .allowHardware(false)
-              .build(),
-          contentDescription = null,
-          contentScale = ContentScale.Crop,
-          colorFilter = ColorFilter.colorMatrix(matrix),
+        Box(
           modifier =
-            Modifier.fillMaxSize().blur(40.dp).graphicsLayer { rotationZ = rotation.value },
-        )
-        Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.3f)))
+            Modifier.fillMaxSize().graphicsLayer {
+              scaleX = 1.5f
+              scaleY = 1.5f
+            },
+        ) {
+          val matrix = remember { ColorMatrix().apply { setToSaturation(1.6f) } }
+          AsyncImage(
+            model =
+              ImageRequest.Builder(context)
+                .data(mediaMetadata?.thumbnailUrl)
+                .size(128, 128)
+                .allowHardware(android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S)
+                .build(),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            colorFilter = ColorFilter.colorMatrix(matrix),
+            modifier =
+              Modifier.fillMaxSize().blur(40.dp).graphicsLayer { rotationZ = rotationValue },
+          )
+          Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.3f)))
+        }
       }
     }
     PlayerBackgroundStyle.LIQUID_GLASS -> {
-      if (gradientColors.isNotEmpty()) {
+      val isPowerSave = echo.music.iad1tya.ui.utils.LocalIsPowerSaveMode.current
+      if (isPowerSave) {
+        Box(modifier = Modifier.fillMaxSize().background(Color.Black))
+      } else if (gradientColors.isNotEmpty()) {
         Box(
           modifier =
             Modifier.fillMaxSize()
@@ -1489,23 +1515,29 @@ private fun MiniPlayerControls(
         label = "cookieIndent",
       )
 
-    val infiniteTransition =
-      androidx.compose.animation.core.rememberInfiniteTransition(label = "rotation")
-    val rotation by
-      infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec =
-          androidx.compose.animation.core.infiniteRepeatable(
-            animation =
-              androidx.compose.animation.core.tween(
-                8000,
-                easing = androidx.compose.animation.core.LinearEasing,
-              ),
-            repeatMode = androidx.compose.animation.core.RepeatMode.Restart,
-          ),
-        label = "rotation",
-      )
+    val isPowerSave = echo.music.iad1tya.ui.utils.LocalIsPowerSaveMode.current
+    val isInForeground = echo.music.iad1tya.ui.utils.LocalIsAppInForeground.current
+    val rotation =
+      if (wavyPlayPause && effectiveIsPlaying && isInForeground && !isPowerSave) {
+        val infiniteTransition =
+          androidx.compose.animation.core.rememberInfiniteTransition(label = "rotation")
+        infiniteTransition.animateFloat(
+          initialValue = 0f,
+          targetValue = 360f,
+          animationSpec =
+            androidx.compose.animation.core.infiniteRepeatable(
+              animation =
+                androidx.compose.animation.core.tween(
+                  8000,
+                  easing = androidx.compose.animation.core.LinearEasing,
+                ),
+              repeatMode = androidx.compose.animation.core.RepeatMode.Restart,
+            ),
+          label = "rotation",
+        ).value
+      } else {
+        0f
+      }
 
     val isNothing = MaterialTheme.isNothingTheme
     Box(

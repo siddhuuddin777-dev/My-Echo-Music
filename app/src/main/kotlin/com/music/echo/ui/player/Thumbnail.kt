@@ -283,7 +283,7 @@ fun Thumbnail(
   val playerBackgroundPref by
     rememberEnumPreference(
       key = PlayerBackgroundStyleKey,
-      defaultValue = PlayerBackgroundStyle.GRADIENT,
+      defaultValue = PlayerBackgroundStyle.APPLE_MUSIC,
     )
   val isLocalMedia = mediaMetadata?.id?.isLocalMediaId() == true
   val isNothing = MaterialTheme.isNothingTheme
@@ -367,17 +367,23 @@ fun Thumbnail(
     }
   }
 
-  LaunchedEffect(mediaItems) {
-    mediaItems.forEach { item ->
+  LaunchedEffect(mediaItems, mediaItemsData.currentIndex) {
+    if (mediaItems.isEmpty()) return@LaunchedEffect
+    val center = mediaItemsData.currentIndex.coerceIn(0, mediaItems.lastIndex)
+    val start = (center - 2).coerceAtLeast(0)
+    val end = (center + 3).coerceAtMost(mediaItems.lastIndex)
+    val loader = SingletonImageLoader.get(context)
+    for (idx in start..end) {
       val artworkUri =
-        item.mediaMetadata.artworkUri?.toString()?.resize(1200, 1200) ?: return@forEach
+        mediaItems[idx].mediaMetadata.artworkUri?.toString()?.resize(1080, 1080) ?: continue
       val request =
         ImageRequest.Builder(context)
           .data(artworkUri)
+          .size(1080, 1080)
           .memoryCachePolicy(CachePolicy.ENABLED)
           .diskCachePolicy(CachePolicy.ENABLED)
           .build()
-      SingletonImageLoader.get(context).enqueue(request)
+      loader.enqueue(request)
     }
   }
 
@@ -574,23 +580,33 @@ private fun ThumbnailItem(
   val isPlaying by playerConnection.isPlaying.collectAsState()
   val isCurrentItem = item.mediaId == currentMediaId
 
-  val infiniteTransition = rememberInfiniteTransition(label = "ThumbnailRotation")
-  val rotation by
-    infiniteTransition.animateFloat(
-      initialValue = 0f,
-      targetValue = if (isPlaying && rotatingThumbnail && isCurrentItem) 360f else 0f,
-      animationSpec =
-        infiniteRepeatable(
-          animation = tween(20000, easing = LinearEasing),
-          repeatMode = androidx.compose.animation.core.RepeatMode.Restart,
-        ),
-      label = "Rotation",
-    )
+  val isPowerSaveMode = echo.music.iad1tya.ui.utils.LocalIsPowerSaveMode.current
+  val isAppInForeground = echo.music.iad1tya.ui.utils.LocalIsAppInForeground.current
+  val shouldRotate =
+    isPlaying && rotatingThumbnail && isCurrentItem && !isPowerSaveMode && isAppInForeground
+  val rotation =
+    if (shouldRotate) {
+      val infiniteTransition = rememberInfiniteTransition(label = "ThumbnailRotation")
+      infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec =
+          infiniteRepeatable(
+            animation = tween(20000, easing = LinearEasing),
+            repeatMode = androidx.compose.animation.core.RepeatMode.Restart,
+          ),
+        label = "Rotation",
+      ).value
+    } else {
+      0f
+    }
 
   val dataSaverEnabled by rememberPreference(key = DataSaverEnabledKey, defaultValue = false)
   val canvasThumbnailAnimationPref by
     rememberPreference(CanvasThumbnailAnimationKey, defaultValue = false)
-  val canvasThumbnailAnimation = if (dataSaverEnabled) false else canvasThumbnailAnimationPref
+  val canvasThumbnailAnimation =
+    if (dataSaverEnabled || isPowerSaveMode || !isAppInForeground) false
+    else canvasThumbnailAnimationPref
 
   Box(
     modifier =

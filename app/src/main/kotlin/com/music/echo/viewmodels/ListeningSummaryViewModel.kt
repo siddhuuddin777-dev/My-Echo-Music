@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
+@androidx.compose.runtime.Immutable
 data class VibeSummary(
   val dominantVibe: String,
   val dominantVibePlayTime: Long,
@@ -27,6 +28,7 @@ data class VibeSummary(
   val percentageChange: Int,
 )
 
+@androidx.compose.runtime.Immutable
 data class DayUsageData(
   val dayName: String,
   val timestamp: Long,

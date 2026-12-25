@@ -254,15 +254,21 @@ fun FloatingMiniPlayer(
     ) {
       val isNothing = MaterialTheme.isNothingTheme
       val tokens = MaterialTheme.nothing
+      val isAppInForeground = echo.music.iad1tya.ui.utils.LocalIsAppInForeground.current
       if (isNothing && !isInline) {
         var polledProgress by remember(mediaMetadata?.id) { mutableFloatStateOf(0f) }
-        LaunchedEffect(progress, isPlaying, mediaMetadata?.id) {
+        LaunchedEffect(progress, isPlaying, isAppInForeground, mediaMetadata?.id) {
           if (progress != null) return@LaunchedEffect
+          val durInit = playerConnection.player.duration
+          val posInit = playerConnection.player.currentPosition
+          polledProgress =
+            if (durInit > 0L) (posInit.toFloat() / durInit.toFloat()).coerceIn(0f, 1f) else 0f
+          if (!isPlaying || !isAppInForeground) return@LaunchedEffect
           while (isActive) {
             val dur = playerConnection.player.duration
             val pos = playerConnection.player.currentPosition
             polledProgress = if (dur > 0L) (pos.toFloat() / dur.toFloat()).coerceIn(0f, 1f) else 0f
-            delay(if (isPlaying) 300L else 1000L)
+            delay(300L)
           }
         }
         val ringProgress = (progress ?: polledProgress).coerceIn(0f, 1f)
@@ -273,8 +279,16 @@ fun FloatingMiniPlayer(
           artworkSize = 36.dp,
         )
       } else {
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val artworkRequest =
+          remember(context, resolvedArtwork) {
+            coil3.request.ImageRequest.Builder(context)
+              .data(resolvedArtwork)
+              .size(160, 160)
+              .build()
+          }
         AsyncImage(
-          model = resolvedArtwork,
+          model = artworkRequest,
           placeholder = painterResource(R.drawable.music_note),
           error = painterResource(R.drawable.music_note),
           fallback = painterResource(R.drawable.music_note),

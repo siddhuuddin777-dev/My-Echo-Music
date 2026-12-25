@@ -18,6 +18,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -35,9 +36,10 @@ constructor(
   val query = MutableStateFlow("")
   val filter = MutableStateFlow(LocalFilter.ALL)
 
+  @OptIn(kotlinx.coroutines.FlowPreview::class)
   val result =
     combine(
-        query,
+        query.debounce(150L),
         filter,
         context.dataStore.data
           .map {
@@ -109,6 +111,7 @@ enum class LocalFilter {
   PLAYLIST,
 }
 
+@androidx.compose.runtime.Immutable
 data class LocalSearchResult(
   val query: String,
   val filter: LocalFilter,

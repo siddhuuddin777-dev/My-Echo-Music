@@ -28,7 +28,7 @@ import echo.music.iad1tya.constants.AppFont
 import echo.music.iad1tya.constants.SelectedFontKey
 import echo.music.iad1tya.utils.rememberPreference
 
-val DefaultThemeColor = Color(0xFFED5564)
+val DefaultThemeColor = Color(0xFFFA2D48)
 
 @Composable
 fun echomusicTheme(
@@ -133,13 +133,19 @@ fun echomusicTheme(
     }
 
   val activeShapes =
-    when {
-      isCyberpunkTheme -> remember { cyberpunkShapes() }
-      isNothingTheme -> remember { nothingShapes() }
-      else ->
-        MaterialTheme.shapes.copy(
-          extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
-        )
+    remember(isCyberpunkTheme, isNothingTheme) {
+      when {
+        isCyberpunkTheme -> cyberpunkShapes()
+        isNothingTheme -> nothingShapes()
+        else ->
+          androidx.compose.material3.Shapes(
+            extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+            small = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+            medium = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+            large = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+            extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+          )
+      }
     }
 
   CompositionLocalProvider(

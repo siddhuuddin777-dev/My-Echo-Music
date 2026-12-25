@@ -24,10 +24,13 @@ sealed interface GenerateUiState {
 
   data object AllExcluded : GenerateUiState
 
+  @androidx.compose.runtime.Immutable
   data class Generating(val message: String) : GenerateUiState
 
+  @androidx.compose.runtime.Immutable
   data class Success(val playlistId: String) : GenerateUiState
 
+  @androidx.compose.runtime.Immutable
   data class Error(val message: String) : GenerateUiState
 }
 

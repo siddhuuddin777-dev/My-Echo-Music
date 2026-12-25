@@ -42,13 +42,12 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import timber.log.Timber
 
 class AudioExportService : Service() {
   private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-  private val httpClient = OkHttpClient()
+  private val httpClient = echo.music.iad1tya.network.SharedHttpClient.base
   private val exports = ExportTaskQueue(serviceScope, onIdle = ::finishExports)
 
   override fun onCreate() {
@@ -66,7 +65,6 @@ class AudioExportService : Service() {
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     if (intent?.action == ACTION_CANCEL_ALL) {
       exports.cancelAll()
-      httpClient.dispatcher.cancelAll()
       if (exports.isIdle) finishExports()
       return START_NOT_STICKY
     }
@@ -87,16 +85,24 @@ class AudioExportService : Service() {
         Intent(this, AudioExportService::class.java).setAction(ACTION_CANCEL_ALL),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
       )
-    startForeground(
-      NOTIFICATION_ID,
+    val notification =
       NotificationCompat.Builder(this, CHANNEL_ID)
         .setSmallIcon(R.drawable.download)
         .setContentTitle(getString(R.string.exporting))
         .setContentText(songTitle)
         .setOngoing(true)
         .addAction(R.drawable.close, getString(R.string.cancel_exports), cancelIntent)
-        .build(),
-    )
+        .build()
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+      androidx.core.app.ServiceCompat.startForeground(
+        this,
+        NOTIFICATION_ID,
+        notification,
+        android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+      )
+    } else {
+      startForeground(NOTIFICATION_ID, notification)
+    }
 
     exports.submit(songId) {
       exportSong(
@@ -346,13 +352,11 @@ class AudioExportService : Service() {
 
   override fun onTimeout(startId: Int, fgsType: Int) {
     exports.cancelAll()
-    httpClient.dispatcher.cancelAll()
     stopSelf()
   }
 
   override fun onDestroy() {
     exports.cancelAll()
-    httpClient.dispatcher.cancelAll()
     serviceScope.cancel()
     stopForeground(STOP_FOREGROUND_REMOVE)
     super.onDestroy()

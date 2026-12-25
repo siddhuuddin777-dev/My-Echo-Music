@@ -60,8 +60,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import okhttp3.Dns
-import okhttp3.OkHttpClient
 
 @Singleton
 class DownloadUtil
@@ -99,30 +97,7 @@ constructor(
           // refused. It also reports refusals to InnerTubeX so the next resolve picks a
           // different client.
           com.music.echo.playback.ChunkedDataSource.Factory(
-            OkHttpDataSource.Factory(
-              OkHttpClient.Builder()
-                .dns(
-                  object : Dns {
-                    override fun lookup(hostname: String): List<InetAddress> {
-                      val addresses = Dns.SYSTEM.lookup(hostname)
-                      return when (this@DownloadUtil.ipVersion) {
-                        IpVersion.IPV4 ->
-                          addresses.filter { it is Inet4Address }.ifEmpty { addresses }
-                        IpVersion.IPV6 ->
-                          addresses.filter { it is Inet6Address }.ifEmpty { addresses }
-                        IpVersion.AUTO -> addresses
-                      }
-                    }
-                  },
-                )
-                .proxy(YouTube.proxy)
-                .proxyAuthenticator { _, response ->
-                  YouTube.proxyAuth?.let { auth ->
-                    response.request.newBuilder().header("Proxy-Authorization", auth).build()
-                  } ?: response.request
-                }
-                .build(),
-            ),
+            OkHttpDataSource.Factory(echo.music.iad1tya.network.SharedHttpClient.streaming),
             1024L * 1024L,
           ),
         )

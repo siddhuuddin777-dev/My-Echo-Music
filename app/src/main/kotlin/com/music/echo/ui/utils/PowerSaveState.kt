@@ -11,6 +11,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -18,8 +19,22 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 
 /**
+ * Single root-level Battery Saver state provided once in `MainActivity` so glass surfaces, player
+ * backgrounds, thumbnails, and lyric lines never register duplicate BroadcastReceivers.
+ */
+val LocalIsPowerSaveMode = staticCompositionLocalOf { false }
+
+/**
+ * Single root-level foreground + interactive screen state provided once in `MainActivity`.
+ * False when the app is backgrounded or the display is turned off, so GPU-heavy animations and
+ * lyric frame clocks suspend immediately to save battery.
+ */
+val LocalIsAppInForeground = staticCompositionLocalOf { true }
+
+/**
  * Observes Android Battery Saver ([PowerManager.isPowerSaveMode]) reactively so expensive
  * animated blurs and visual effects can immediately fall back to pure `#000000` AMOLED pitch black.
+ * Call once at the root and pass through [LocalIsPowerSaveMode].
  */
 @Composable
 fun rememberIsPowerSaveMode(): State<Boolean> {
@@ -64,6 +79,81 @@ fun rememberIsPowerSaveMode(): State<Boolean> {
     }
     lifecycleOwner.lifecycle.addObserver(observer)
     state.value = powerManager.isPowerSaveMode
+
+    onDispose {
+      lifecycleOwner.lifecycle.removeObserver(observer)
+      runCatching { context.unregisterReceiver(receiver) }
+    }
+  }
+
+  return state
+}
+
+/**
+ * Tracks whether both the Activity lifecycle is started/resumed AND the screen is interactive
+ * (`PowerManager.isInteractive`), pausing GPU animations when backgrounded or display is off.
+ * Call once at the root and pass through [LocalIsAppInForeground].
+ */
+@Composable
+fun rememberIsAppInForeground(): State<Boolean> {
+  val context = LocalContext.current
+  val lifecycleOwner = LocalLifecycleOwner.current
+  val powerManager = remember(context) {
+    runCatching { context.getSystemService(PowerManager::class.java) }.getOrNull()
+  }
+  val state = remember(lifecycleOwner, powerManager) {
+    val started = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+    val screenOn = powerManager?.isInteractive != false
+    mutableStateOf(started && screenOn)
+  }
+
+  DisposableEffect(context, lifecycleOwner, powerManager) {
+    var isStarted = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+    var isScreenOn = powerManager?.isInteractive != false
+    state.value = isStarted && isScreenOn
+
+    val observer = LifecycleEventObserver { _, event ->
+      when (event) {
+        Lifecycle.Event.ON_START,
+        Lifecycle.Event.ON_RESUME -> {
+          isStarted = true
+          isScreenOn = powerManager?.isInteractive != false
+          state.value = isStarted && isScreenOn
+        }
+        Lifecycle.Event.ON_STOP,
+        Lifecycle.Event.ON_PAUSE -> {
+          if (event == Lifecycle.Event.ON_STOP) isStarted = false
+          state.value = isStarted && isScreenOn
+        }
+        else -> Unit
+      }
+    }
+    lifecycleOwner.lifecycle.addObserver(observer)
+
+    val receiver = object : BroadcastReceiver() {
+      override fun onReceive(ctx: Context?, intent: Intent?) {
+        when (intent?.action) {
+          Intent.ACTION_SCREEN_OFF -> {
+            isScreenOn = false
+            state.value = false
+          }
+          Intent.ACTION_SCREEN_ON -> {
+            isScreenOn = true
+            state.value = isStarted && isScreenOn
+          }
+        }
+      }
+    }
+    val filter =
+      IntentFilter().apply {
+        addAction(Intent.ACTION_SCREEN_ON)
+        addAction(Intent.ACTION_SCREEN_OFF)
+      }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+    } else {
+      context.registerReceiver(receiver, filter)
+    }
 
     onDispose {
       lifecycleOwner.lifecycle.removeObserver(observer)

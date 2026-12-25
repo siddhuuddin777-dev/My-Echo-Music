@@ -47,7 +47,6 @@ import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR
 import androidx.media3.datasource.cache.CacheWriter
 import androidx.media3.datasource.cache.SimpleCache
-import androidx.media3.datasource.cronet.CronetDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
@@ -252,9 +251,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import okhttp3.Dns
-import okhttp3.OkHttpClient
-import org.chromium.net.CronetEngine
 import timber.log.Timber
 
 private const val INSTANT_SILENCE_SKIP_STEP_MS = 15_000L
@@ -841,8 +837,15 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
   val waitingForNetworkConnection = MutableStateFlow(false)
   private val isNetworkConnected = MutableStateFlow(false)
 
-  private lateinit var audioQuality: echo.music.iad1tya.constants.AudioQuality
-  private lateinit var ipVersion: IpVersion
+  @Volatile private var audioQuality: echo.music.iad1tya.constants.AudioQuality =
+    echo.music.iad1tya.constants.AudioQuality.HIGH
+  @Volatile private var ipVersion: IpVersion = IpVersion.AUTO
+  @Volatile private var resumeOnBluetoothConnect: Boolean = false
+  val glyphVisualizerActive = MutableStateFlow(false)
+  private val _castIsCasting = MutableStateFlow(false)
+  val castIsCastingFlow: StateFlow<Boolean> = _castIsCasting.asStateFlow()
+  private val _castIsPlaying = MutableStateFlow(false)
+  val castIsPlayingFlow: StateFlow<Boolean> = _castIsPlaying.asStateFlow()
 
   fun getEffectiveAudioQuality(): echo.music.iad1tya.constants.AudioQuality {
     val dataSaver = runCatching {
@@ -851,7 +854,12 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
       .getOrDefault(false)
     if (dataSaver) return echo.music.iad1tya.constants.AudioQuality.LOW
 
-    val isMetered = runCatching { connectivityManager.isActiveNetworkMetered }.getOrDefault(false)
+    val isMetered =
+      if (::connectivityManager.isInitialized) {
+        runCatching { connectivityManager.isActiveNetworkMetered }.getOrDefault(false)
+      } else {
+        false
+      }
     val wifiQuality =
       dataStore
         .get(echo.music.iad1tya.constants.AudioQualityWifiKey)
@@ -903,7 +911,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     database.format(mediaMetadata?.id)
   }
 
-  lateinit var playerVolume: MutableStateFlow<Float>
+  val playerVolume = MutableStateFlow(1f)
   val isMuted = MutableStateFlow(false)
 
   private fun restorePlayerVolume(volume: Float): Float =
@@ -913,8 +921,8 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     val newMutedState = !isMuted.value
     isMuted.value = newMutedState
 
-    player.volume = if (newMutedState) 0f else playerVolume.value
     if (::player.isInitialized) {
+      player.volume = if (newMutedState) 0f else playerVolume.value
       updateWidgetUI(player.isPlaying)
     }
   }
@@ -922,14 +930,14 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
   fun setMuted(muted: Boolean) {
     isMuted.value = muted
 
-    player.volume = if (muted) 0f else playerVolume.value
     if (::player.isInitialized) {
+      player.volume = if (muted) 0f else playerVolume.value
       updateWidgetUI(player.isPlaying)
     }
   }
 
   fun setPreferredAudioDevice(deviceId: Int?) {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && ::audioManager.isInitialized && ::player.isInitialized) {
       val devices = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
       val deviceInfo = devices.find { it.id == deviceId }
       player.setPreferredAudioDevice(deviceInfo)
@@ -1189,7 +1197,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
 
   private val songUrlCache = ConcurrentHashMap<String, ResolvedStream>()
 
-  private val bypassCacheForQualityChange = mutableSetOf<String>()
+  private val bypassCacheForQualityChange: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
   /**
    * Songs whose download could not be read (a file cut short or damaged, still marked downloaded):
@@ -1213,7 +1221,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
    */
   @Volatile private var lastAddonRateLimitAtMs = 0L
   /** Per-song 429/503 attempts: server pacing must not count as a broken song. */
-  private val rateLimitRetryCount = mutableMapOf<String, Int>()
+  private val rateLimitRetryCount = ConcurrentHashMap<String, Int>()
   /** Seeks and track changes rebuffer by design; only stalls after them count. */
   @Volatile private var lastPlaybackJumpAtMs = 0L
   /** Whether the current song has played since it started or was seeked. */
@@ -1395,19 +1403,22 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
       .onFailure { Timber.tag(TAG).w(it, "Could not mark the cache source of $mediaId") }
   }
 
-  private var currentMediaIdRetryCount = mutableMapOf<String, Int>()
+  private val currentMediaIdRetryCount = ConcurrentHashMap<String, Int>()
   private val MAX_RETRY_PER_SONG = 3
   private val RETRY_DELAY_MS = 1000L
 
-  private val recentlyFailedSongs = mutableSetOf<String>()
+  private val recentlyFailedSongs: MutableSet<String> = ConcurrentHashMap.newKeySet()
   private var failedSongsClearJob: Job? = null
 
-  var castConnectionHandler: CastConnectionHandler? = null
+  @Volatile var castConnectionHandler: CastConnectionHandler? = null
     private set
+
+  private var mediaControllerFuture: com.google.common.util.concurrent.ListenableFuture<MediaController>? = null
 
   private val screenStateReceiver =
     object : BroadcastReceiver() {
       override fun onReceive(context: Context, intent: Intent) {
+        if (!::player.isInitialized) return
         when (intent.action) {
           Intent.ACTION_SCREEN_OFF -> {
             screenOffVolumeKeyController?.update(
@@ -1424,34 +1435,73 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
               playbackState = player.playbackState,
             )
             if (player.isPlaying) {
-              scope.launch { currentSong.value?.let { song -> ensurePresenceManager() } }
+              scope.launch { currentSong.value?.let { ensurePresenceManager() } }
             }
           }
         }
       }
     }
 
+  private fun isBluetoothOrExternalHeadset(info: AudioDeviceInfo): Boolean {
+    return when (info.type) {
+      AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+      AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+      AudioDeviceInfo.TYPE_WIRED_HEADSET,
+      AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+      AudioDeviceInfo.TYPE_USB_HEADSET,
+      AudioDeviceInfo.TYPE_USB_DEVICE -> true
+      else ->
+        (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+          (info.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+            info.type == AudioDeviceInfo.TYPE_BLE_SPEAKER)) ||
+          (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            info.type == AudioDeviceInfo.TYPE_BLE_BROADCAST)
+    }
+  }
+
+  private fun isBluetoothAudioOutput(info: AudioDeviceInfo): Boolean {
+    return when (info.type) {
+      AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+      AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> true
+      else ->
+        (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+          (info.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+            info.type == AudioDeviceInfo.TYPE_BLE_SPEAKER)) ||
+          (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            info.type == AudioDeviceInfo.TYPE_BLE_BROADCAST)
+    }
+  }
+
   private val audioDeviceCallback =
     object : AudioDeviceCallback() {
       override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) {
         super.onAudioDevicesRemoved(removedDevices)
-        removedDevices?.filter { it.isSink }?.forEach { diagLog("route", "output removed: ${deviceText(it)}") }
+        val removedSinks = removedDevices?.filter { it.isSink }.orEmpty()
+        removedSinks.forEach { diagLog("route", "output removed: ${deviceText(it)}") }
+        if (preferredDeviceId != null && removedSinks.any { it.id == preferredDeviceId }) {
+          preferredDeviceId = null
+          if (::player.isInitialized) player.setPreferredAudioDevice(null)
+        }
+        val btRemoved = removedSinks.any(::isBluetoothAudioOutput)
+        if (btRemoved && ::player.isInitialized && ::audioManager.isInitialized) {
+          val stillHasExternalOutput =
+            audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any(::isBluetoothOrExternalHeadset)
+          if (!stillHasExternalOutput && (player.isPlaying || player.playWhenReady)) {
+            diagLog("route", "BT output disconnected -> instant pause")
+            player.pause()
+          }
+        }
       }
 
       override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) {
         super.onAudioDevicesAdded(addedDevices)
-        addedDevices?.filter { it.isSink }?.forEach { diagLog("route", "output added: ${deviceText(it)}") }
-        val hasBluetooth =
-          addedDevices?.any {
-            it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
-              it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
-          } == true
+        val addedSinks = addedDevices?.filter { it.isSink }.orEmpty()
+        addedSinks.forEach { diagLog("route", "output added: ${deviceText(it)}") }
+        val hasBluetooth = addedSinks.any(::isBluetoothAudioOutput)
 
-        if (hasBluetooth) {
-          if (dataStore.get(ResumeOnBluetoothConnectKey, false)) {
-            if (player.playbackState == Player.STATE_READY && !player.isPlaying) {
-              player.play()
-            }
+        if (hasBluetooth && resumeOnBluetoothConnect && ::player.isInitialized) {
+          if (player.playbackState == Player.STATE_READY && !player.isPlaying) {
+            player.play()
           }
         }
       }
@@ -1584,6 +1634,14 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         setSmallIcon(R.drawable.ic_launcher_nobg)
       },
     )
+    audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    getSystemService<ConnectivityManager>()?.let { connectivityManager = it }
+    connectivityObserver = NetworkConnectivityObserver(this)
+    audioQuality = getEffectiveAudioQuality()
+    ipVersion = dataStore.get(IpVersionKey).toEnum(IpVersion.AUTO)
+    playerVolume.value = restorePlayerVolume(dataStore.get(PlayerVolumeKey, 1f))
+    resumeOnBluetoothConnect = dataStore.get(ResumeOnBluetoothConnectKey, false)
+
     player = createExoPlayer()
     _playerFlow.value = player
     player.addListener(this@MusicService)
@@ -1592,7 +1650,6 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     playerInitialized.value = true
     Timber.tag(TAG).d("Player successfully initialized")
 
-    audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
     abandonAudioFocus()
     setupAudioFocusRequest()
 
@@ -1658,6 +1715,12 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         .distinctUntilChanged()
         .collect { screenOffVolumeKeyController?.setUserEnabled(it) }
     }
+    scope.launch {
+      dataStore.data
+        .map { it[ResumeOnBluetoothConnectKey] ?: false }
+        .distinctUntilChanged()
+        .collect { resumeOnBluetoothConnect = it }
+    }
     player.repeatMode = dataStore.get(RepeatModeKey, REPEAT_MODE_OFF)
 
     if (dataStore.get(RememberShuffleAndRepeatKey, true)) {
@@ -1665,24 +1728,24 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     }
 
     val sessionToken = SessionToken(this, ComponentName(this, MusicService::class.java))
-    val controllerFuture = MediaController.Builder(this, sessionToken).buildAsync()
-    controllerFuture.addListener({ controllerFuture.get() }, MoreExecutors.directExecutor())
-
-    connectivityManager = getSystemService()!!
-    connectivityObserver = NetworkConnectivityObserver(this)
+    mediaControllerFuture =
+      MediaController.Builder(this, sessionToken).buildAsync().also { future ->
+        future.addListener({ runCatching { future.get() } }, MoreExecutors.directExecutor())
+      }
 
     val screenStateFilter =
       IntentFilter().apply {
         addAction(Intent.ACTION_SCREEN_ON)
         addAction(Intent.ACTION_SCREEN_OFF)
       }
-    registerReceiver(screenStateReceiver, screenStateFilter)
+    androidx.core.content.ContextCompat.registerReceiver(
+      this,
+      screenStateReceiver,
+      screenStateFilter,
+      androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+    )
 
     audioManager.registerAudioDeviceCallback(audioDeviceCallback, null)
-
-    audioQuality = getEffectiveAudioQuality()
-    ipVersion = dataStore.get(IpVersionKey).toEnum(IpVersion.AUTO)
-    playerVolume = MutableStateFlow(restorePlayerVolume(dataStore.get(PlayerVolumeKey, 1f)))
 
     initializeCast()
 
@@ -1864,6 +1927,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         }
     }
 
+    var isFirstIpVersionEmit = true
     scope.launch {
       dataStore.data
         .map {
@@ -1878,27 +1942,27 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         .collect { newIpVersion ->
           val oldIpVersion = ipVersion
           ipVersion = newIpVersion
+          echo.music.iad1tya.network.SharedHttpClient.dns.clear()
 
-          if (isFirstQualityEmit) return@collect
+          if (isFirstIpVersionEmit) {
+            isFirstIpVersionEmit = false
+            return@collect
+          }
 
           Timber.tag("MusicService").i("IP VERSION CHANGED: $oldIpVersion -> $newIpVersion")
 
+          if (!::player.isInitialized) return@collect
           val mediaId = player.currentMediaItem?.mediaId ?: return@collect
           val currentPosition = player.currentPosition
           val currentIndex = player.currentMediaItemIndex
-          val wasPlaying = player.isPlaying
+          val wasPlaying = player.playWhenReady
 
           songUrlCache.remove("${mediaId}_${audioQuality.name}")
 
           player.stop()
           player.seekTo(currentIndex, currentPosition)
           player.prepare()
-          if (player.playWhenReady) {
-            player.play()
-          }
-          if (wasPlaying) {
-            player.play()
-          }
+          player.playWhenReady = wasPlaying
         }
     }
 
@@ -2064,7 +2128,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             it[AudioOffload]
           } catch (e: Exception) {
             null
-          }) ?: false
+          }) ?: true
         },
         dataStore.data.map {
           (try {
@@ -2073,13 +2137,21 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             null
           }) ?: false
         },
-      ) { offloadPref, crossfadeEnabled ->
-        if (crossfadeEnabled) false else offloadPref
+        isAutomixing,
+        glyphVisualizerActive,
+      ) { offloadPref, crossfadeEnabled, automixActive, glyphActive ->
+        AudioOffloadPolicy.shouldEnableOffload(
+          offloadPreference = offloadPref,
+          crossfadeEnabled = crossfadeEnabled,
+          automixActive = automixActive,
+          glyphVisualizerActive = glyphActive,
+        )
       }
       .distinctUntilChanged()
       .collectLatest(scope) { useOffload ->
-        player.setOffloadEnabled(useOffload)
+        if (::player.isInitialized) player.setOffloadEnabled(useOffload)
         secondaryPlayer?.setOffloadEnabled(useOffload)
+        prebuffered?.player?.setOffloadEnabled(useOffload)
       }
 
     combine(
@@ -2673,12 +2745,13 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         .setLoadControl(
           DefaultLoadControl.Builder()
             .setBufferDurationsMs(
-              360_000, // min buffer: 6 minutes (will fetch heavily ahead)
-              360_000, // max buffer: 6 minutes
-              150, // bufferForPlaybackMs: 150ms for near-instant zero-latency startup
-              500, // bufferForPlaybackAfterRebufferMs: 500ms
+              30_000, // min buffer: 30s (lean RAM & battery draw)
+              60_000, // max buffer: 60s
+              1_000, // bufferForPlaybackMs: snappy 1.0s startup
+              2_000, // bufferForPlaybackAfterRebufferMs: smooth 2.0s rebuffer recovery
             )
-            .setPrioritizeTimeOverSizeThresholds(true)
+            .setTargetBufferBytes(16 * 1024 * 1024)
+            .setPrioritizeTimeOverSizeThresholds(false)
             .build(),
         )
         .setHandleAudioBecomingNoisy(true)
@@ -2704,9 +2777,16 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
 
     player.apply {
       runBlocking {
-        val offload = dataStore.get(AudioOffload, false)
+        val offload = dataStore.get(AudioOffload, true)
         val crossfade = dataStore.get(CrossfadeEnabledKey, false)
-        setOffloadEnabled(if (crossfade) false else offload)
+        setOffloadEnabled(
+          AudioOffloadPolicy.shouldEnableOffload(
+            offloadPreference = offload,
+            crossfadeEnabled = crossfade,
+            automixActive = isAutomixing.value,
+            glyphVisualizerActive = glyphVisualizerActive.value,
+          ),
+        )
         skipSilenceEnabled = dataStore.get(SkipSilenceKey, false)
       }
       addAnalyticsListener(PlaybackStatsListener(false, this@MusicService))
@@ -3028,6 +3108,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
    * and radio come first, then the Mix switch.
    */
   private fun updateNotification() {
+    if (!::mediaSession.isInitialized || isSessionReleased) return
     if (isCurrentEpisode) {
       mediaSession.setCustomLayout(episodePlayerButtons())
       return
@@ -4507,7 +4588,9 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
       // Still the song playing, with its cover in the cache: once more, a moment after the car's first try.
       if (!cached || player.currentMediaItem?.mediaId != id) return@launch
       delay(1_500)
-      if (player.currentMediaItem?.mediaId == id) (mediaSession.player as? SessionArtworkPlayer)?.retryArtwork()
+      if (::player.isInitialized && ::mediaSession.isInitialized && !isSessionReleased && player.currentMediaItem?.mediaId == id) {
+        (mediaSession.player as? SessionArtworkPlayer)?.retryArtwork()
+      }
     }
   }
 
@@ -5492,25 +5575,8 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
   }
 
   private fun createCacheDataSource(): CacheDataSource.Factory {
-    val useCronet = false
-
     val upstreamFactory =
-      if (useCronet) {
-        try {
-          Timber.tag(TAG).d("Initializing CronetEngine for HTTP/3 QUIC streaming")
-          val cronetEngine =
-            CronetEngine.Builder(this).enableQuic(true).enableHttp2(true).enableBrotli(true).build()
-          CronetDataSource.Factory(
-            cronetEngine,
-            java.util.concurrent.Executors.newSingleThreadExecutor(),
-          )
-        } catch (e: Exception) {
-          Timber.tag(TAG).e(e, "Failed to initialize Cronet, falling back to OkHttp")
-          com.music.echo.playback.ChunkedDataSource.Factory(createOkHttpFactory(), 1024 * 1024L)
-        }
-      } else {
-        com.music.echo.playback.ChunkedDataSource.Factory(createOkHttpFactory(), 1024 * 1024L)
-      }
+      com.music.echo.playback.ChunkedDataSource.Factory(createOkHttpFactory(), 1024 * 1024L)
 
     return CacheDataSource.Factory()
       .setCache(downloadCache)
@@ -5524,32 +5590,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
   }
 
   private fun createOkHttpFactory(): androidx.media3.datasource.DataSource.Factory {
-    return OkHttpDataSource.Factory(
-      OkHttpClient.Builder()
-        .connectionPool(okhttp3.ConnectionPool(15, 10, java.util.concurrent.TimeUnit.MINUTES))
-        .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
-        .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
-        .retryOnConnectionFailure(true)
-        .dns(
-          object : Dns {
-            override fun lookup(hostname: String): List<InetAddress> {
-              val addresses = Dns.SYSTEM.lookup(hostname)
-              return when (this@MusicService.ipVersion) {
-                IpVersion.IPV4 -> addresses.filter { it is Inet4Address }.ifEmpty { addresses }
-                IpVersion.IPV6 -> addresses.filter { it is Inet6Address }.ifEmpty { addresses }
-                IpVersion.AUTO -> addresses
-              }
-            }
-          },
-        )
-        .proxy(YouTube.proxy)
-        .proxyAuthenticator { _, response ->
-          YouTube.proxyAuth?.let { auth ->
-            response.request.newBuilder().header("Proxy-Authorization", auth).build()
-          } ?: response.request
-        }
-        .build(),
-    )
+    return OkHttpDataSource.Factory(echo.music.iad1tya.network.SharedHttpClient.streaming)
   }
 
   private var isSilenceSkipping = false
@@ -6503,24 +6544,36 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     crossfadeJob?.cancel()
     releaseBeatModels(force = true)
     releasePrebuffered()
-    secondaryPlayer?.release()
+    secondaryPlayer?.let { sec ->
+      playerSilenceProcessors.remove(sec)
+      playerDuckProcessors.remove(sec)
+      playerMixSinks.remove(sec)
+      playerStereoWideners.remove(sec)
+      playerEqProcessors.remove(sec)?.let { dspController.removeAudioProcessor(it) }
+      sec.release()
+    }
     secondaryPlayer = null
     if (fadingPlayer != null) cleanupCrossfade()
 
     try {
       unregisterReceiver(screenStateReceiver)
-    } catch (e: Exception) {}
+    } catch (_: Exception) {}
 
-    audioManager.unregisterAudioDeviceCallback(audioDeviceCallback)
+    if (::audioManager.isInitialized) {
+      runCatching { audioManager.unregisterAudioDeviceCallback(audioDeviceCallback) }
+    }
     runCatching { unregisterReceiver(diagReceiver) }
     diagLog("service", "destroyed")
     usbDacManager.unregister()
+    usbDacSinks.clear()
     castConnectionHandler?.release()
     if (dataStore.get(PersistentQueueKey, true)) {
       saveQueueToDisk()
     }
     DiscordPresenceManager.stop()
-    connectivityObserver.unregister()
+    if (::connectivityObserver.isInitialized) {
+      runCatching { connectivityObserver.unregister() }
+    }
     releaseWifiLock()
     abandonAudioFocus()
     releaseLoudnessEnhancer()
@@ -6533,16 +6586,26 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     }
     screenOffVolumeKeyController?.release()
     screenOffVolumeKeyController = null
+    mediaControllerFuture?.let {
+      runCatching { MediaController.releaseFuture(it) }
+      mediaControllerFuture = null
+    }
+    mediaLibrarySessionCallback.release()
     releaseMediaSessionSafely()
-    player.removeListener(this)
-    player.removeListener(sleepTimer)
-    playerSilenceProcessors.remove(player)
-    playerStereoWideners.remove(player)
-    playerEqProcessors.remove(player)?.let { dspController.removeAudioProcessor(it) }
-
-    player.release()
+    if (::player.isInitialized) {
+      player.removeListener(this)
+      if (::sleepTimer.isInitialized) player.removeListener(sleepTimer)
+      playerSilenceProcessors.remove(player)
+      playerDuckProcessors.remove(player)
+      playerMixSinks.remove(player)
+      playerStereoWideners.remove(player)
+      playerEqProcessors.remove(player)?.let { dspController.removeAudioProcessor(it) }
+      player.release()
+    }
     discordUpdateJob?.cancel()
     scope.cancel()
+    runCatching { analysisDispatcher.close() }
+    runCatching { renderDispatcher.close() }
     super.onDestroy()
   }
 
@@ -6606,6 +6669,9 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     if (::mediaSession.isInitialized && !isSessionReleased) mediaSession else null
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    if (!::player.isInitialized) {
+      return super.onStartCommand(intent, flags, startId)
+    }
     when (intent?.action) {
       MusicWidgetReceiver.ACTION_PLAY_PAUSE -> {
         if (player.isPlaying) player.pause() else player.play()
@@ -6734,8 +6800,8 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
           artworkUri = artworkUri,
           isPlaying = isPlaying,
           isLiked = isLiked,
-          duration = if (player.duration != C.TIME_UNSET) player.duration else 0,
-          currentPosition = player.currentPosition,
+          duration = if (::player.isInitialized && player.duration != C.TIME_UNSET) player.duration else 0,
+          currentPosition = if (::player.isInitialized) player.currentPosition else 0,
           isShuffle = if (::player.isInitialized) player.shuffleModeEnabled else false,
           repeatMode = if (::player.isInitialized) player.repeatMode else Player.REPEAT_MODE_OFF,
           isMuted = isMuted.value,
@@ -6856,12 +6922,17 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
   private fun initializeCast() {
     if (dataStore.get(echo.music.iad1tya.constants.EnableGoogleCastKey, true)) {
       try {
-        castConnectionHandler = CastConnectionHandler(this, scope, this)
-        if (castConnectionHandler?.initialize() != true) {
-          castConnectionHandler?.release()
+        val handler = CastConnectionHandler(this, scope, this)
+        castConnectionHandler = handler
+        if (handler.initialize() != true) {
+          handler.release()
           castConnectionHandler = null
+          _castIsCasting.value = false
+          _castIsPlaying.value = false
           timber.log.Timber.w("Google Cast not available on this device")
         } else {
+          scope.launch { handler.isCasting.collect { _castIsCasting.value = it } }
+          scope.launch { handler.castIsPlaying.collect { _castIsPlaying.value = it } }
           timber.log.Timber.d("Google Cast initialized")
         }
       } catch (e: RuntimeException) {
@@ -9075,6 +9146,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     } finally {
       fadingLoudnessEnhancer = null
     }
+    fadingPlayer?.let { playerSilenceProcessors.remove(it) }
     fadingPlayer?.let { playerDuckProcessors.remove(it) }
     fadingPlayer?.let { playerMixSinks.remove(it) }
     fadingPlayer?.let { playerStereoWideners.remove(it) }
@@ -9087,7 +9159,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     fadingPlayer = null
     isCrossfading.value = false
     isAutomixing.value = false
-    if (isRunning) sleepTimer.notifySongTransition()
+    if (isRunning && ::sleepTimer.isInitialized) sleepTimer.notifySongTransition()
   }
 
   companion object {

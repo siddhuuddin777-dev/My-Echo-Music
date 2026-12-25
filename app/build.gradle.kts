@@ -60,18 +60,6 @@ android {
     buildConfigField("String", "GH_CLIENT_ID", "\"$githubClientId\"")
     buildConfigField("String", "GH_CLIENT_SECRET", "\"$githubClientSecret\"")
 
-    buildConfigField(
-      "String",
-      "FLOW_NEURO_BASE_URL",
-      project.findProperty("FLOW_NEURO_BASE_URL")?.toString()?.let { "\"$it\"" }
-        ?: "\"https://api.flowneuroengine.com\"",
-    )
-    buildConfigField(
-      "String",
-      "FLOW_NEURO_API_KEY",
-      project.findProperty("FLOW_NEURO_API_KEY")?.toString()?.let { "\"$it\"" } ?: "\"\"",
-    )
-
     // add nightly build label support
     val isNightly = project.hasProperty("nightly") && project.property("nightly") == "true"
     buildConfigField("Boolean", "IS_NIGHTLY", isNightly.toString())
@@ -107,6 +95,7 @@ android {
     }
     create("arm64") {
       dimension = "abi"
+      isDefault = true
       buildConfigField("String", "ARCHITECTURE", "\"arm64\"")
       ndk { abiFilters.add("arm64-v8a") }
     }
@@ -128,12 +117,6 @@ android {
   }
 
   signingConfigs {
-    create("persistentDebug") {
-      storeFile = file("persistent-debug.keystore")
-      storePassword = "android"
-      keyAlias = "androiddebugkey"
-      keyPassword = "android"
-    }
     create("release") {
       val keystoreFile = rootProject.file("keystore.jks")
       if (keystoreFile.exists()) {
@@ -169,14 +152,12 @@ android {
           signingConfigs.getByName("debug")
         }
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-      buildConfigField("String", "ARCHITECTURE", "\"release\"")
     }
     debug {
       // The island matches the exact package name, so no suffix for vivo builds.
       applicationIdSuffix = if (vivoIslandPackage == null) ".debug" else null
       isDebuggable = true
       signingConfig = signingConfigs.getByName("debug")
-      buildConfigField("String", "ARCHITECTURE", "\"debug\"")
     }
   }
 
@@ -252,6 +233,10 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach 
   }
 }
 
+composeCompiler {
+  stabilityConfigurationFiles.add(layout.projectDirectory.file("compose_compiler_config.conf"))
+}
+
 dependencies {
   implementation("nl.dionsegijn:konfetti-compose:2.2.0")
 
@@ -269,7 +254,6 @@ dependencies {
   // GMS Location Services for high-accuracy weather AI context
   "gmsImplementation"(libs.play.services.location)
 
-  implementation(libs.haze)
   implementation(libs.guava)
   implementation(libs.coroutines.guava)
   implementation(libs.concurrent.futures)
@@ -282,7 +266,7 @@ dependencies {
   implementation(libs.compose.foundation)
   implementation(libs.compose.ui)
   implementation(libs.compose.ui.util)
-  implementation(libs.compose.ui.tooling)
+  debugImplementation(libs.compose.ui.tooling)
   implementation(libs.compose.animation)
   implementation(libs.compose.reorderable)
 
@@ -312,8 +296,6 @@ dependencies {
   implementation(libs.media3.hls)
   implementation(libs.media3.ui)
   implementation(libs.media3.okhttp)
-  implementation(libs.media3.cronet)
-  implementation("com.google.android.gms:play-services-cronet:18.0.1")
 
   // Google Cast - only included in GMS flavor (not available in F-Droid/FOSS builds)
   "gmsImplementation"(libs.mediarouter)
@@ -321,7 +303,6 @@ dependencies {
 
   implementation(libs.room.runtime)
   implementation(libs.kuromoji.ipadic)
-  implementation(libs.tinypinyin)
 
   implementation(libs.room.ktx)
 
@@ -330,7 +311,6 @@ dependencies {
   implementation(libs.hilt)
   ksp(libs.hilt.compiler)
   ksp("org.jetbrains.kotlin:kotlin-metadata-jvm:2.5.0")
-  annotationProcessor("org.jetbrains.kotlin:kotlin-metadata-jvm:2.5.0")
 
   implementation(project(":innertube"))
   implementation("com.github.MetrolistGroup.innertubex:innertubex-android:v0.7.0")
@@ -350,8 +330,6 @@ dependencies {
   implementation(project(":unison"))
 
   implementation(libs.ktor.client.core)
-  implementation(libs.retrofit)
-  implementation(libs.retrofit.gson)
   implementation(libs.ktor.client.okhttp)
   implementation(libs.ktor.client.content.negotiation)
   implementation(libs.ktor.serialization.json)
@@ -363,8 +341,7 @@ dependencies {
   coreLibraryDesugaring(libs.desugaring)
   implementation(libs.timber)
   implementation(libs.smoothCorner)
-  implementation(libs.lottie.compose)
-  implementation("androidx.compose.material:material-icons-extended:1.7.8")
+  implementation(libs.compose.material.icons.extended)
   implementation(libs.work.runtime.ktx)
   implementation(libs.androidx.core.splashscreen)
   implementation(libs.ffmpeg.kit.audio)

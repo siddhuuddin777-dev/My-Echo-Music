@@ -596,10 +596,13 @@ constructor(
   val syncAllLibrary = { viewModelScope.launch(Dispatchers.IO) { syncUtils.tryAutoSync() } }
 
   fun refresh() {
+    if (!_isRefreshing.compareAndSet(false, true)) return
     viewModelScope.launch(Dispatchers.IO) {
-      _isRefreshing.value = true
-      syncUtils.performFullSyncSuspend()
-      _isRefreshing.value = false
+      try {
+        syncUtils.performFullSyncSuspend()
+      } finally {
+        _isRefreshing.value = false
+      }
     }
   }
 

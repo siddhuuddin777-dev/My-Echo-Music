@@ -69,10 +69,13 @@ class SessionArtworkPlayer(
   override fun getContentDuration(): Long =
     MixDisplay.item?.mediaMetadata?.durationMs?.takeIf { it > 0 } ?: super.getContentDuration()
 
+  @Volatile private var mixDisplayDetached = false
+
   private val mixDisplayListener = {
     android.os.Handler(android.os.Looper.getMainLooper()).post {
+      if (mixDisplayDetached) return@post
       val metadata = getMediaMetadata()
-      listeners.keys.forEach { runCatching { it.onMediaMetadataChanged(metadata) } }
+      listeners.values.toList().forEach { runCatching { it.onMediaMetadataChanged(metadata) } }
     }
     Unit
   }
@@ -82,7 +85,10 @@ class SessionArtworkPlayer(
   }
 
   /** Stops following [MixDisplay] (the session moved to another player). */
-  fun detachMixDisplay() = MixDisplay.removeListener(mixDisplayListener)
+  fun detachMixDisplay() {
+    mixDisplayDetached = true
+    MixDisplay.removeListener(mixDisplayListener)
+  }
 
   /**
    * ExoPlayer merges the item's metadata with the metadata inside the stream, and Media3 prefers
@@ -166,7 +172,7 @@ class SessionArtworkPlayer(
   fun refreshMetadata() {
     val dispatch = Runnable {
       val metadata = getMediaMetadata()
-      listeners.keys.toList().forEach { runCatching { it.onMediaMetadataChanged(metadata) } }
+      listeners.values.toList().forEach { runCatching { it.onMediaMetadataChanged(metadata) } }
     }
     if (Looper.myLooper() == applicationLooper) dispatch.run()
     else Handler(applicationLooper).post(dispatch)

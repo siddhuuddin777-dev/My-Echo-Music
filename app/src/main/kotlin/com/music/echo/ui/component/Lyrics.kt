@@ -7,6 +7,7 @@ import android.text.Layout
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -224,10 +225,24 @@ fun Lyrics(
   val romanizePunjabiLyrics by rememberPreference(LyricsRomanizePunjabiKey, true)
   val lyricsGlowEffect by rememberPreference(LyricsGlowEffectKey, true)
   val lyricsAnimationStyle by
-    rememberEnumPreference(LyricsAnimationStyleKey, LyricsAnimationStyle.APPLE)
-  val lyricsTextSize = 34f
-  val lyricsLineSpacing = 1.21f
-  val lyricsStandardBlur by rememberPreference(LyricsStandardBlurKey, false)
+    rememberEnumPreference(LyricsAnimationStyleKey, LyricsAnimationStyle.METRO_LYRICS)
+  val lyricsTextSize by
+    rememberPreference(echo.music.iad1tya.constants.LyricsTextSizeKey, 34f)
+  val lyricsLineSpacing by
+    rememberPreference(echo.music.iad1tya.constants.LyricsLineSpacingKey, 1.21f)
+  val appleMusicLyricsBlur by
+    rememberPreference(echo.music.iad1tya.constants.AppleMusicLyricsBlurKey, true)
+  val lyricsStandardBlur by rememberPreference(LyricsStandardBlurKey, true)
+  val enableLyricsBlur =
+    if (
+      lyricsAnimationStyle == LyricsAnimationStyle.APPLE ||
+        lyricsAnimationStyle == LyricsAnimationStyle.APPLE_V2 ||
+        lyricsAnimationStyle == LyricsAnimationStyle.METRO_LYRICS
+    ) {
+      appleMusicLyricsBlur
+    } else {
+      lyricsStandardBlur
+    }
 
   val openRouterApiKey by rememberPreference(OpenRouterApiKey, "")
   val deeplApiKey by rememberPreference(DeeplApiKey, "")
@@ -242,29 +257,34 @@ fun Lyrics(
 
   val scope = rememberCoroutineScope()
 
-  val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
-  val lyricsEntity by playerConnection.currentLyrics.collectAsState(initial = null)
-  val currentSong by playerConnection.currentSong.collectAsState(initial = null)
+  val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
+  val lyricsEntity by playerConnection.currentLyrics.collectAsStateWithLifecycle(initialValue = null)
+  val currentSong by playerConnection.currentSong.collectAsStateWithLifecycle(initialValue = null)
   val lyrics = remember(lyricsEntity) { lyricsEntity?.lyrics?.trim() }
-
-  val playerBackground by
-    rememberEnumPreference(
-      key = PlayerBackgroundStyleKey,
-      defaultValue = PlayerBackgroundStyle.LIVE_MESH,
-    )
-
-  val darkTheme by rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.AUTO)
-  val isSystemInDarkTheme = isSystemInDarkTheme()
-  val useDarkTheme =
-    remember(darkTheme, isSystemInDarkTheme) {
-      if (darkTheme == DarkMode.AUTO) isSystemInDarkTheme else darkTheme == DarkMode.ON
-    }
 
   val currentSongRomanize = currentSong?.song?.romanizeLyrics ?: true
   val parsedLines = remember(lyrics) { lyrics?.let(::parseLyrics).orEmpty() }
   val isSynced = remember(parsedLines) { parsedLines.any { it.time > 0L } }
   val lines =
-    remember(lyrics, parsedLines, scope, currentSongRomanize) {
+    remember(
+      lyrics,
+      parsedLines,
+      scope,
+      currentSongRomanize,
+      romanizeJapaneseLyrics,
+      romanizeKoreanLyrics,
+      romanizeRussianLyrics,
+      romanizeUkrainianLyrics,
+      romanizeSerbianLyrics,
+      romanizeBulgarianLyrics,
+      romanizeBelarusianLyrics,
+      romanizeKyrgyzLyrics,
+      romanizeMacedonianLyrics,
+      romanizeCyrillicByLine,
+      romanizeChineseLyrics,
+      romanizeHindiLyrics,
+      romanizePunjabiLyrics,
+    ) {
       if (lyrics == null || lyrics == LYRICS_NOT_FOUND) {
         emptyList()
       } else if (parsedLines.isNotEmpty()) {
@@ -636,16 +656,22 @@ fun Lyrics(
     isAutoScrollEnabled = true
   }
 
-  LaunchedEffect(lyrics, isSynced, currentSong?.song?.id) {
+  val isLyricsAppInForeground = echo.music.iad1tya.ui.utils.LocalIsAppInForeground.current
+  val isLyricsPlaying by playerConnection.isPlaying.collectAsStateWithLifecycle()
+
+  LaunchedEffect(lyrics, isSynced, currentSong?.song?.id, isLyricsAppInForeground, isLyricsPlaying) {
     if (!isSynced) {
       currentLineIndex = -1
       return@LaunchedEffect
     }
+    val lyricsOffset = currentSong?.song?.lyricsOffset ?: 0
+    val initialPos = sliderPositionProvider() ?: playerConnection.displayPosition
+    currentLineIndex = findCurrentLineIndex(lines, initialPos + lyricsOffset)
+    if (!isLyricsAppInForeground || !isLyricsPlaying) return@LaunchedEffect
     while (isActive) {
       val sliderPosition = sliderPositionProvider()
       isSeeking = sliderPosition != null
       val pos = sliderPosition ?: playerConnection.displayPosition
-      val lyricsOffset = currentSong?.song?.lyricsOffset ?: 0
       val newIndex = findCurrentLineIndex(lines, pos + lyricsOffset)
       if (newIndex != currentLineIndex) {
         currentLineIndex = newIndex
@@ -988,6 +1014,8 @@ fun Lyrics(
               lyricsTextSize = lyricsTextSize,
               lyricsLineSpacing = lyricsLineSpacing,
               animationStyle = lyricsAnimationStyle,
+              lyricsGlowEnabled = lyricsGlowEffect,
+              enableBlur = enableLyricsBlur,
               onClick = {
                 if (isSelectionModeActive) {
                   if (isSelected) {

@@ -249,8 +249,8 @@ private fun WrappedStory(
     if (extractedColors.containsKey(url)) return@LaunchedEffect
     withContext(Dispatchers.IO) {
       runCatching {
-        val loader = ImageLoader(context)
-        val req = ImageRequest.Builder(context).data(url).allowHardware(false).build()
+        val loader = coil3.SingletonImageLoader.get(context)
+        val req = ImageRequest.Builder(context).data(url).size(128, 128).allowHardware(false).build()
         val result = loader.execute(req) as? SuccessResult ?: return@runCatching
         val bmp: Bitmap = result.image.toBitmap()
         val p = Palette.from(bmp).generate()

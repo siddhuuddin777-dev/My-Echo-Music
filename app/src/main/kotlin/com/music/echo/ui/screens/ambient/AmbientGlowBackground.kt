@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -83,6 +84,13 @@ fun AmbientGlowBackground(mediaMetadata: MediaMetadata?, modifier: Modifier = Mo
     return
   }
 
+  val isPowerSaveMode = echo.music.iad1tya.ui.utils.LocalIsPowerSaveMode.current
+  val isAppInForeground = echo.music.iad1tya.ui.utils.LocalIsAppInForeground.current
+  if (isPowerSaveMode) {
+    Box(modifier = modifier.fillMaxSize().background(Color.Black))
+    return
+  }
+
   AnimatedContent(
     targetState = gradientColors,
     transitionSpec = { fadeIn(tween(1200)) togetherWith fadeOut(tween(1200)) },
@@ -90,133 +98,71 @@ fun AmbientGlowBackground(mediaMetadata: MediaMetadata?, modifier: Modifier = Mo
     modifier = modifier,
   ) { colors ->
     if (colors.isNotEmpty()) {
-      val infiniteTransition = rememberInfiniteTransition(label = "GlowAnimation")
-
-      val progress by
-        infiniteTransition.animateFloat(
-          initialValue = 0f,
-          targetValue = 1f,
-          animationSpec =
-            infiniteRepeatable(
-              animation = tween(20000, easing = LinearEasing),
-              repeatMode = RepeatMode.Restart,
-            ),
-          label = "glowProgress",
-        )
-
-      fun rotatedColorAt(index: Int): Color {
-        val size = colors.size
-        val idx = index.toFloat() + progress * size
-        val a = kotlin.math.floor(idx).toInt() % size
-        val b = (a + 1) % size
-        val frac = idx - kotlin.math.floor(idx)
-        return androidx.compose.ui.graphics.lerp(
-          colors.getOrElse(a) { Color.DarkGray },
-          colors.getOrElse(b) { Color.DarkGray },
-          frac,
-        )
-      }
-
-      fun oscillate(min: Float, max: Float, phase: Float, speed: Float = 1f): Float {
-        val v = kotlin.math.sin(2f * kotlin.math.PI.toFloat() * (progress * speed + phase))
-        return min + (max - min) * ((v + 1f) * 0.5f)
-      }
-
-      val color1 = rotatedColorAt(0)
-      val color2 = rotatedColorAt(1)
-      val color3 = rotatedColorAt(2)
-      val color4 = rotatedColorAt(3)
-      val color5 = rotatedColorAt(4)
-      val color6 = rotatedColorAt(5)
-
-      val o1x = oscillate(0.0f, 1.0f, 0.00f, 1.0f)
-      val o1y = oscillate(0.0f, 0.5f, 0.07f, 1.0f)
-      val r1 = oscillate(0.8f, 1.6f, 0.12f, 1.0f)
-
-      val o2x = oscillate(1.0f, 0.0f, 0.2f, 1.0f)
-      val o2y = oscillate(0.5f, 1.0f, 0.25f, 1.0f)
-      val r2 = oscillate(0.7f, 1.5f, 0.18f, 1.0f)
-
-      val o3x = oscillate(0.2f, 0.8f, 0.33f, 1.0f)
-      val o3y = oscillate(0.8f, 0.2f, 0.36f, 1.0f)
-      val r3 = oscillate(0.6f, 1.4f, 0.29f, 1.0f)
-
-      val o4x = oscillate(0.3f, 0.7f, 0.44f, 1.0f)
-      val o4y = oscillate(0.2f, 0.8f, 0.41f, 1.0f)
-      val r4 = oscillate(0.9f, 1.7f, 0.47f, 1.0f)
-
-      val o5x = oscillate(0.4f, 0.6f, 0.55f, 1.0f)
-      val o5y = oscillate(0.0f, 1.0f, 0.51f, 1.0f)
-      val r5 = oscillate(0.7f, 1.5f, 0.58f, 1.0f)
-
-      val o6x = oscillate(0.0f, 1.0f, 0.66f, 1.0f)
-      val o6y = oscillate(0.5f, 0.7f, 0.62f, 1.0f)
-      val r6 = oscillate(0.8f, 1.8f, 0.69f, 1.0f)
+      val progressState =
+        if (isAppInForeground) {
+          val infiniteTransition = rememberInfiniteTransition(label = "GlowAnimation")
+          infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec =
+              infiniteRepeatable(
+                animation = tween(20000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+              ),
+            label = "glowProgress",
+          )
+        } else {
+          remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+        }
 
       Box(
         modifier =
-          Modifier.fillMaxSize().drawWithCache {
+          Modifier.fillMaxSize().drawBehind {
+            val progress = progressState.value
             val width = size.width
             val height = size.height
-            val baseColor = Color(0xFF050505)
 
-            val brush1 =
-              Brush.radialGradient(
-                colors =
-                  listOf(color1.copy(alpha = 0.85f), color1.copy(alpha = 0.5f), Color.Transparent),
-                center = Offset(width * o1x, height * o1y),
-                radius = width * r1,
+            fun rotatedColorAt(index: Int): Color {
+              val n = colors.size
+              val idx = index.toFloat() + progress * n
+              val a = kotlin.math.floor(idx).toInt() % n
+              val b = (a + 1) % n
+              val frac = idx - kotlin.math.floor(idx)
+              return androidx.compose.ui.graphics.lerp(
+                colors.getOrElse(a) { Color.DarkGray },
+                colors.getOrElse(b) { Color.DarkGray },
+                frac,
               )
-            val brush2 =
-              Brush.radialGradient(
-                colors =
-                  listOf(color2.copy(alpha = 0.8f), color2.copy(alpha = 0.45f), Color.Transparent),
-                center = Offset(width * o2x, height * o2y),
-                radius = width * r2,
-              )
-            val brush3 =
-              Brush.radialGradient(
-                colors =
-                  listOf(color3.copy(alpha = 0.75f), color3.copy(alpha = 0.4f), Color.Transparent),
-                center = Offset(width * o3x, height * o3y),
-                radius = width * r3,
-              )
-            val brush4 =
-              Brush.radialGradient(
-                colors =
-                  listOf(color4.copy(alpha = 0.7f), color4.copy(alpha = 0.35f), Color.Transparent),
-                center = Offset(width * o4x, height * o4y),
-                radius = width * r4,
-              )
-            val brush5 =
-              Brush.radialGradient(
-                colors =
-                  listOf(color5.copy(alpha = 0.65f), color5.copy(alpha = 0.3f), Color.Transparent),
-                center = Offset(width * o5x, height * o5y),
-                radius = width * r5,
-              )
-            val brush6 =
-              Brush.radialGradient(
-                colors =
-                  listOf(color6.copy(alpha = 0.6f), color6.copy(alpha = 0.25f), Color.Transparent),
-                center = Offset(width * o6x, height * o6y),
-                radius = width * r6,
-              )
+            }
 
-            onDrawBehind {
-              drawRect(color = baseColor)
-              drawRect(brush = brush1)
-              drawRect(brush = brush2)
-              drawRect(brush = brush3)
-              drawRect(brush = brush4)
-              drawRect(brush = brush5)
-              drawRect(brush = brush6)
+            fun oscillate(min: Float, max: Float, phase: Float): Float {
+              val v = kotlin.math.sin(2f * kotlin.math.PI.toFloat() * (progress + phase))
+              return min + (max - min) * ((v + 1f) * 0.5f)
+            }
+
+            drawRect(color = Color(0xFF050505))
+            val phases =
+              floatArrayOf(0.00f, 0.20f, 0.33f, 0.44f, 0.55f, 0.66f)
+            val alphas = floatArrayOf(0.85f, 0.80f, 0.75f, 0.70f, 0.65f, 0.60f)
+            for (i in 0 until 6) {
+              val c = rotatedColorAt(i)
+              val ox = oscillate(if (i % 2 == 0) 0f else 1f, if (i % 2 == 0) 1f else 0f, phases[i])
+              val oy = oscillate(0.1f * i, 1f - 0.1f * i, phases[i] + 0.07f)
+              val r = width * oscillate(0.75f, 1.55f, phases[i] + 0.12f)
+              drawRect(
+                brush =
+                  Brush.radialGradient(
+                    colors =
+                      listOf(c.copy(alpha = alphas[i]), c.copy(alpha = alphas[i] * 0.5f), Color.Transparent),
+                    center = Offset(width * ox, height * oy),
+                    radius = r,
+                  ),
+              )
             }
           },
       )
     } else {
-      // Fallback backgound
-      Box(modifier = Modifier.fillMaxSize())
+      Box(modifier = Modifier.fillMaxSize().background(Color.Black))
     }
   }
 }

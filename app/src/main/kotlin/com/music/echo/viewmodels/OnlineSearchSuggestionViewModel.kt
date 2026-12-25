@@ -25,6 +25,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -52,7 +53,10 @@ constructor(
 
   init {
     viewModelScope.launch {
-      combine(query, context.dataStore.data.map { it[DislikedSongsKey].orEmpty() }) { q, disliked ->
+      combine(
+        query,
+        context.dataStore.data.map { it[DislikedSongsKey].orEmpty() }.distinctUntilChanged(),
+      ) { q, disliked ->
           q to
             disliked
               .mapNotNull { it.split("||").getOrNull(1)?.trim()?.lowercase() }
@@ -156,6 +160,7 @@ constructor(
   }
 }
 
+@androidx.compose.runtime.Immutable
 data class SearchSuggestionViewState(
   val history: List<SearchHistory> = emptyList(),
   val suggestions: List<String> = emptyList(),

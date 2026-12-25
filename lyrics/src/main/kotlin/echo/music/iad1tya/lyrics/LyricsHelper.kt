@@ -48,8 +48,6 @@ constructor(
   private var currentLyricsJob: Job? = null
 
   suspend fun getLyrics(mediaMetadata: MediaMetadata): LyricsWithProvider {
-    currentLyricsJob?.cancel()
-
     val cached = cache.get(mediaMetadata.id)?.firstOrNull()
     if (cached != null) {
       return LyricsWithProvider(cached.lyrics, cached.providerName)
@@ -163,7 +161,7 @@ constructor(
   ) {
     currentLyricsJob?.cancel()
 
-    val cacheKey = "$songArtists-$songTitle".replace(" ", "")
+    val cacheKey = "$mediaId|$songArtists|$songTitle|$duration".replace(" ", "")
     cache.get(cacheKey)?.let { results ->
       results.forEach { callback(it) }
       return
@@ -182,28 +180,36 @@ constructor(
 
     val allResult = java.util.concurrent.CopyOnWriteArrayList<LyricsResult>()
     val providers = resolveLyricsProviders()
-    currentLyricsJob =
-      CoroutineScope(SupervisorJob()).launch {
-        val jobs = providers.mapNotNull { provider ->
-          if (provider.isEnabled(context)) {
-            launch {
-              try {
-                provider.getAllLyrics(mediaId, songTitle, songArtists, duration, album) { lyrics ->
-                  val result = LyricsResult(provider.name, lyrics)
-                  allResult += result
-                  callback(result)
-                }
-              } catch (e: Exception) {
-                reportException(e)
+    coroutineScope {
+      val searchJob = launch {
+        providers.forEach { provider ->
+          launch {
+            try {
+              provider.getAllLyrics(mediaId, songTitle, songArtists, duration, album) { lyrics ->
+                val result = LyricsResult(provider.name, lyrics)
+                allResult += result
+                callback(result)
               }
+            } catch (e: CancellationException) {
+              throw e
+            } catch (e: Exception) {
+              reportException(e)
             }
-          } else null
+          }
         }
-        jobs.forEach { it.join() }
-        cache.put(cacheKey, allResult.toList())
       }
-
-    currentLyricsJob?.join()
+      currentLyricsJob = searchJob
+      try {
+        searchJob.join()
+        if (allResult.isNotEmpty()) {
+          cache.put(cacheKey, allResult.toList())
+        }
+      } finally {
+        if (currentLyricsJob === searchJob) {
+          currentLyricsJob = null
+        }
+      }
+    }
   }
 
   fun cancelCurrentLyricsJob() {

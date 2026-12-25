@@ -16,9 +16,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
-    <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
     <!--    bluetooth connect-->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- For Android 11 (API 30) and below -->
@@ -80,7 +79,7 @@
         android:supportsRtl="false"
         android:largeHeap="true"
         android:theme="@style/Theme.echomusic"
-        tools:targetApi="tiramisu">
+        tools:targetApi="36">
         <uses-library
             android:name="org.apache.http.legacy"
             android:required="false" />
@@ -727,7 +726,6 @@
                 <action android:name="echo.music.iad1tya.widget.PREVIOUS" />
                 <action android:name="echo.music.iad1tya.widget.SHUFFLE" />
                 <action android:name="echo.music.iad1tya.widget.REPEAT" />
-                <action android:name="echo.music.iad1tya.widget.SKIP_TO_QUEUE_ITEM" />
                 <action android:name="com.music.echo.widget.SKIP_TO_QUEUE_ITEM" />
                 <action android:name="echo.music.iad1tya.widget.UPDATE_WIDGET" />
             </intent-filter>

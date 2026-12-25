@@ -26,6 +26,7 @@ import echo.music.iad1tya.utils.reportException
 import java.net.URLDecoder
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 @HiltViewModel
@@ -50,18 +51,17 @@ constructor(
   private var summaryComplete = false
   val viewStateMap = mutableStateMapOf<String, ItemsPage?>()
 
+  @Volatile private var loadingMoreFilter: String? = null
+
   init {
     viewModelScope.launch {
-      filter.collect { filter ->
+      filter.collectLatest { filter ->
         if (filter == null) {
           if (!summaryComplete) {
             val hideExplicit = context.dataStore.get(HideExplicitKey, false)
             val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
             val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false)
 
-            // No separate Addons section: a YouTube song plays from the addon when it has it,
-            // so a second list of the same songs only made it look like the addon had to be
-            // picked by hand.
             fun SearchSummaryPage.allowed() =
               filterExplicit(hideExplicit)
                 .filterVideoSongs(hideVideoSongs)
@@ -115,12 +115,13 @@ constructor(
   }
 
   fun loadMore() {
-    val filter = filter.value?.value
+    val filter = filter.value?.value ?: return
+    if (loadingMoreFilter == filter) return
+    val viewState = viewStateMap[filter] ?: return
+    val continuation = viewState.continuation ?: return
+    loadingMoreFilter = filter
     viewModelScope.launch {
-      if (filter == null) return@launch
-      val viewState = viewStateMap[filter] ?: return@launch
-      val continuation = viewState.continuation
-      if (continuation != null) {
+      try {
         val searchResult = YouTube.searchContinuation(continuation).getOrNull() ?: return@launch
         val hideExplicit = context.dataStore.get(HideExplicitKey, false)
         val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
@@ -135,6 +136,8 @@ constructor(
             .filterYoutubeShorts(hideYoutubeShorts)
         viewStateMap[filter] =
           ItemsPage((viewState.items + newItems).distinctBy { it.id }, searchResult.continuation)
+      } finally {
+        if (loadingMoreFilter == filter) loadingMoreFilter = null
       }
     }
   }

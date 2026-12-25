@@ -126,13 +126,15 @@ constructor(
       }
     }
 
-    viewModelScope.launch {
+    viewModelScope.launch(Dispatchers.IO) {
       val sortedSongs =
-        playlistSongs.first().sortedWith(compareBy({ it.map.position }, { it.map.id }))
-      database.transaction {
-        sortedSongs.forEachIndexed { index, playlistSong ->
-          if (playlistSong.map.position != index) {
-            update(playlistSong.map.copy(position = index))
+        database.playlistSongs(playlistId).first().sortedWith(compareBy({ it.map.position }, { it.map.id }))
+      if (sortedSongs.isNotEmpty()) {
+        database.transaction {
+          sortedSongs.forEachIndexed { index, playlistSong ->
+            if (playlistSong.map.position != index) {
+              update(playlistSong.map.copy(position = index))
+            }
           }
         }
       }
@@ -146,21 +148,20 @@ constructor(
 
   fun fetchSuggestions() {
     if (hasFetchedSuggestions) return
+    val songs = playlistSongs.value
+    if (songs.isEmpty()) return
     hasFetchedSuggestions = true
 
     viewModelScope.launch(Dispatchers.IO) {
-      val songs = playlistSongs.value
-      if (songs.isNotEmpty()) {
-        val lastSong = songs.last().song.song
-        if (lastSong.id.isNotEmpty()) {
-          YouTube.next(WatchEndpoint(videoId = lastSong.id)).onSuccess { nextResult ->
-            val existingIds = songs.map { it.song.song.id }.toSet()
-            _suggestions.value =
-              nextResult.items
-                .filterIsInstance<SongItem>()
-                .filterNot { it.id in existingIds }
-                .take(10)
-          }
+      val lastSong = songs.last().song.song
+      if (lastSong.id.isNotEmpty()) {
+        YouTube.next(WatchEndpoint(videoId = lastSong.id)).onSuccess { nextResult ->
+          val existingIds = songs.map { it.song.song.id }.toSet()
+          _suggestions.value =
+            nextResult.items
+              .filterIsInstance<SongItem>()
+              .filterNot { it.id in existingIds }
+              .take(10)
         }
       }
     }
@@ -184,13 +185,14 @@ constructor(
     isSpotifySyncing.value = true
     return try {
       spotifyImportRepository.syncPlaylistFast(playlistId)
-      isSpotifySyncing.value = false
       true
+    } catch (e: kotlinx.coroutines.CancellationException) {
+      throw e
     } catch (e: Exception) {
-      e.printStackTrace()
       Timber.e(e, "Spotify sync error")
-      isSpotifySyncing.value = false
       false
+    } finally {
+      isSpotifySyncing.value = false
     }
   }
 }

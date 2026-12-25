@@ -31,7 +31,6 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.music.innertube.YouTube
 import echo.music.iad1tya.LocalPlayerConnection
-import okhttp3.OkHttpClient
 
 private fun updateTextureTransform(
   textureView: TextureView,
@@ -86,9 +85,13 @@ fun CanvasArtworkPlayer(
   var currentVideoWidth by remember { mutableIntStateOf(0) }
   var currentVideoHeight by remember { mutableIntStateOf(0) }
 
+  val isAppInForeground = echo.music.iad1tya.ui.utils.LocalIsAppInForeground.current
+  val isPowerSaveMode = echo.music.iad1tya.ui.utils.LocalIsPowerSaveMode.current
+  val shouldPlayVideo = isPlaying && isAppInForeground && !isPowerSaveMode
+
   val okHttpClient = remember {
-    OkHttpClient.Builder()
-      .proxy(YouTube.proxy)
+    echo.music.iad1tya.network.SharedHttpClient.base
+      .newBuilder()
       .addInterceptor { chain ->
         val request = chain.request()
         val host = request.url.host
@@ -148,13 +151,13 @@ fun CanvasArtworkPlayer(
       videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING
       volume = 0f
       repeatMode = Player.REPEAT_MODE_ONE
-      playWhenReady = isPlaying
+      playWhenReady = shouldPlayVideo
     }
   }
 
-  LaunchedEffect(isPlaying) {
-    if (exoPlayer.playWhenReady != isPlaying) {
-      exoPlayer.playWhenReady = isPlaying
+  LaunchedEffect(shouldPlayVideo) {
+    if (exoPlayer.playWhenReady != shouldPlayVideo) {
+      exoPlayer.playWhenReady = shouldPlayVideo
     }
   }
 

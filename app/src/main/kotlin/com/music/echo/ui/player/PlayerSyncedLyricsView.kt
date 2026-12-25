@@ -101,8 +101,12 @@ fun PlayerSyncedLyricsView(
       parseLyrics(lyricsText).filter { it.text.isNotBlank() }
     }
 
-  var currentPosition by remember { mutableLongStateOf(0L) }
-  LaunchedEffect(Unit) {
+  val isPlaying by playerConnection.isPlaying.collectAsState()
+  val isAppInForeground = echo.music.iad1tya.ui.utils.LocalIsAppInForeground.current
+  var currentPosition by remember { mutableLongStateOf(positionProvider()) }
+  LaunchedEffect(isPlaying, isAppInForeground, mediaMetadata?.id) {
+    currentPosition = positionProvider()
+    if (!isPlaying || !isAppInForeground) return@LaunchedEffect
     while (isActive) {
       withFrameMillis {
         currentPosition = positionProvider()

@@ -124,11 +124,14 @@ class PlayerConnection(
     echo.music.iad1tya.lansync.LanSyncManager.getInstance(this.context)
   }
 
+  private val isDisposed = java.util.concurrent.atomic.AtomicBoolean(false)
+  private val trackedJobs = mutableListOf<Job>()
+
   val isEffectivelyPlaying =
     combine(
         isPlaying,
-        service.castConnectionHandler?.isCasting ?: MutableStateFlow(false),
-        service.castConnectionHandler?.castIsPlaying ?: MutableStateFlow(false),
+        service.castIsCastingFlow,
+        service.castIsPlayingFlow,
         lanSync.isRemoteControlling,
         lanSync.remotePlaying,
       ) { localPlaying, isCasting, castPlaying, isLanRemote, lanPlaying ->
@@ -141,10 +144,11 @@ class PlayerConnection(
       .stateIn(
         scope,
         SharingStarted.Lazily,
-        player.playbackState != STATE_ENDED && player.playWhenReady,
+        initialState.third,
       )
 
-  val mediaMetadata = MutableStateFlow(player.currentMetadata)
+  val mediaMetadata =
+    MutableStateFlow(runCatching { getPlayerSafe().currentMetadata }.getOrNull())
 
   /**
    * The song a mix shows before the player moves to it: only while it still is the song about to
@@ -249,22 +253,23 @@ class PlayerConnection(
 
   init {
     try {
-
-      scope.launch {
-        service.playerFlow.collect { newPlayer ->
-          if (newPlayer != null && newPlayer != attachedPlayer) {
-            updateAttachedPlayer(newPlayer)
+      trackedJobs +=
+        scope.launch {
+          service.playerFlow.collect { newPlayer ->
+            if (!isDisposed.get() && newPlayer != null && newPlayer != attachedPlayer) {
+              updateAttachedPlayer(newPlayer)
+            }
           }
         }
-      }
 
-      scope.launch {
-        service.currentMediaMetadata.collect { newMeta ->
-          if (newMeta != null) {
-            mediaMetadata.value = newMeta
+      trackedJobs +=
+        scope.launch {
+          service.currentMediaMetadata.collect { newMeta ->
+            if (!isDisposed.get()) {
+              mediaMetadata.value = newMeta
+            }
           }
         }
-      }
 
       if (attachedPlayer == null && service.isPlayerReady.value) {
         updateAttachedPlayer(player)
@@ -748,8 +753,12 @@ class PlayerConnection(
   }
 
   fun dispose() {
+    if (!isDisposed.compareAndSet(false, true)) return
     try {
       sponsorBlockJob?.cancel()
+      sponsorBlockJob = null
+      trackedJobs.forEach { it.cancel() }
+      trackedJobs.clear()
       attachedPlayer?.removeListener(this)
       attachedPlayer = null
       Timber.tag(TAG).d("PlayerConnection disposed successfully")
