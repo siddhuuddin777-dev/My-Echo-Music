@@ -255,7 +255,7 @@ fun AppearanceSettings(
   val (cropAlbumArt, onCropAlbumArtChange) =
     rememberPreference(CropAlbumArtKey, defaultValue = false)
   val (playerBackground, onPlayerBackgroundChange) =
-    rememberEnumPreference(PlayerBackgroundStyleKey, defaultValue = PlayerBackgroundStyle.GRADIENT)
+    rememberEnumPreference(PlayerBackgroundStyleKey, defaultValue = PlayerBackgroundStyle.LIVE_MESH)
   val (miniPlayerBackground, onMiniPlayerBackgroundChange) =
     rememberEnumPreference(
       MiniPlayerBackgroundStyleKey,
@@ -272,9 +272,9 @@ fun AppearanceSettings(
   val (lyricsScroll, onLyricsScrollChange) =
     rememberPreference(LyricsScrollKey, defaultValue = true)
   val (lyricsAnimationStyle, onLyricsAnimationStyleChange) =
-    rememberEnumPreference(LyricsAnimationStyleKey, defaultValue = LyricsAnimationStyle.echomusic_1)
+    rememberEnumPreference(LyricsAnimationStyleKey, defaultValue = LyricsAnimationStyle.APPLE)
   val (lyricsGlowEffect, onLyricsGlowEffectChange) =
-    rememberPreference(LyricsGlowEffectKey, defaultValue = false)
+    rememberPreference(LyricsGlowEffectKey, defaultValue = true)
   val (appleMusicLyricsBlur, onAppleMusicLyricsBlurChange) =
     rememberPreference(AppleMusicLyricsBlurKey, defaultValue = true)
   val (lyricsStandardBlur, onLyricsStandardBlurChange) =

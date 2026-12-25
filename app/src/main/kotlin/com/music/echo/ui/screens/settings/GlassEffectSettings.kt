@@ -93,10 +93,10 @@ fun GlassEffectSettings(
   scrollBehavior: TopAppBarScrollBehavior,
 ) {
   val (globalEnabled, onGlobalEnabledChange) =
-    rememberPreference(LiquidGlassGlobalEnabledKey, defaultValue = false)
+    rememberPreference(LiquidGlassGlobalEnabledKey, defaultValue = true)
   val (vibrancy, onVibrancyChange) = rememberPreference(LiquidGlassVibrancyKey, defaultValue = 1f)
   val (blurRadius, onBlurRadiusChange) =
-    rememberPreference(LiquidGlassBlurRadiusKey, defaultValue = 8f)
+    rememberPreference(LiquidGlassBlurRadiusKey, defaultValue = 12f)
   val (lensHeight, onLensHeightChange) =
     rememberPreference(LiquidGlassLensHeightKey, defaultValue = 0.5f)
   val (lensAmount, onLensAmountChange) =
@@ -139,7 +139,7 @@ fun GlassEffectSettings(
   val (navBarEnabled, onNavBarEnabledChange) =
     rememberPreference(LiquidGlassNavBarEnabledKey, defaultValue = true)
   val (useFloatingNavBar, onUseFloatingNavBarChange) =
-    rememberPreference(UseFloatingNavBarKey, defaultValue = false)
+    rememberPreference(UseFloatingNavBarKey, defaultValue = true)
   val (collapseNavBarOnScroll, onCollapseNavBarOnScrollChange) =
     rememberPreference(CollapseNavBarOnScrollKey, defaultValue = true)
 

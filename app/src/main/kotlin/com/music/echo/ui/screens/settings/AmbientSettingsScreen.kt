@@ -29,7 +29,7 @@ fun AmbientSettingsContent(modifier: Modifier = Modifier) {
   var spacing by rememberPreference(AmbientSpacingKey, 32f)
 
   var lyricsAnimationStyle by
-    rememberEnumPreference(LyricsAnimationStyleKey, LyricsAnimationStyle.echomusic_1)
+    rememberEnumPreference(LyricsAnimationStyleKey, LyricsAnimationStyle.APPLE)
 
   Column(modifier = modifier.fillMaxWidth().verticalScroll(scrollState)) {
     Material3SettingsGroup(

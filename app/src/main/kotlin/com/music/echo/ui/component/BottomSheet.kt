@@ -98,7 +98,8 @@ fun BottomSheet(
           )
         }
         .graphicsLayer {
-          val cornerRadius = if (!state.isExpanded) 16.dp.toPx() else 0f
+          val p = state.progress.coerceIn(0f, 1f)
+          val cornerRadius = (26.dp.toPx() * (1f - p)).coerceAtLeast(0f)
           shape = RoundedCornerShape(topStart = cornerRadius, topEnd = cornerRadius)
           clip = true
         },
@@ -111,7 +112,12 @@ fun BottomSheet(
       BoxWithConstraints(
         modifier =
           Modifier.fillMaxSize().graphicsLayer {
-            alpha = ((state.progress - 0.15f) * 4).coerceIn(0f, 1f)
+            val p = state.progress.coerceIn(0f, 1f)
+            val eased = 1f - (1f - p) * (1f - p)
+            val scale = 0.94f + 0.06f * eased
+            scaleX = scale
+            scaleY = scale
+            alpha = ((p - 0.08f) * 2.6f).coerceIn(0f, 1f)
           },
         content = content,
       )
@@ -182,19 +188,19 @@ class BottomSheetState(
   }
 
   private fun collapse() {
-    collapse(SpringSpec())
+    collapse(spring(dampingRatio = 0.88f, stiffness = 420f))
   }
 
   private fun expand() {
-    expand(SpringSpec())
+    expand(spring(dampingRatio = 0.88f, stiffness = 420f))
   }
 
   fun collapseSoft() {
-    collapse(spring(stiffness = Spring.StiffnessMediumLow))
+    collapse(spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow))
   }
 
   fun expandSoft() {
-    expand(spring(stiffness = Spring.StiffnessMediumLow))
+    expand(spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow))
   }
 
   fun dismiss() {

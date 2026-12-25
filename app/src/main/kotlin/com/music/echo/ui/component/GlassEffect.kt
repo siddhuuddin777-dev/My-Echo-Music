@@ -136,6 +136,7 @@ fun Modifier.liquidGlass(
   blurRadiusDp: Float = config.blurRadius,
 ): Modifier {
   if (!isGlassSupported()) return this
+  val isPowerSaveMode = echo.music.iad1tya.ui.utils.rememberIsPowerSaveMode().value
   val backdrop = LocalAppBackdrop.current
   val density = LocalDensity.current
   val resolutionScale = glassResolutionScale(blurRadiusDp)
@@ -168,6 +169,7 @@ fun Modifier.liquidGlass(
       }
       if (
         applyEdgeEffects &&
+          !isPowerSaveMode &&
           Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
           (lensHeightPx > 0f || lensAmountPx > 0f)
       ) {
