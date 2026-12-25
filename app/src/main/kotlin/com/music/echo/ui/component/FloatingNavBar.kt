@@ -26,8 +26,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import echo.music.iad1tya.ui.component.floatingtabbar.FloatingTabBar
@@ -46,11 +49,12 @@ import echo.music.iad1tya.ui.theme.nothing
  *
  * Collapses to an inline pill while scrolling down (driven by [scrollConnection]) and expands back
  * on scroll up. The search destination is rendered as the standalone circular tab. When the liquid
- * glass effect is enabled for the navigation bar, the tab
+ * glass effect is enabled for the navigation bar, the tab bar and MiniPlayer render as frosted
+ * liquid glass surfaces.
  *
- * When [showPlayerAccessory] is true the now playing controls dock into the bar as an accessory (a
- * pill above the tabs when expanded, inline between the tab pill and the search tab when collapsed)
- * and [onAccessoryClick] opens the full player.
+ * When [showPlayerAccessory] is true the now playing controls dock into the bar as a floating
+ * squircle pill above the tabs when expanded (or inline when collapsed) and [onAccessoryClick]
+ * opens the full player.
  */
 @Composable
 fun AppFloatingNavBar(
@@ -62,17 +66,19 @@ fun AppFloatingNavBar(
   pureBlack: Boolean = false,
   showPlayerAccessory: Boolean = false,
   onAccessoryClick: () -> Unit = {},
+  accessoryMotionModifier: Modifier = Modifier,
   onMusicRecognitionClick: (() -> Unit)? = null,
   musicRecognitionContentDescription: String = "",
   onSearchLongClick: (() -> Unit)? = null,
 ) {
-
+  val haptics = LocalHapticFeedback.current
   val isNothing = MaterialTheme.isNothingTheme
   val tokens = MaterialTheme.nothing
   val isCyberpunk = MaterialTheme.isCyberpunkTheme
   val cyber = MaterialTheme.cyberpunk
   val glassConfig = LocalGlassEffectConfig.current
   val useGlass = !isNothing && !isCyberpunk && glassConfig.isEnabledFor(GlassComponent.NAV_BAR)
+  val isLightSurface = MaterialTheme.colorScheme.surface.luminance() > 0.5f
 
   val backgroundColor =
     when {
@@ -86,7 +92,7 @@ fun AppFloatingNavBar(
   val adaptiveTextColor =
     if (glassConfig.textColor.isSpecified) {
       glassConfig.textColor
-    } else if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
+    } else if (isLightSurface) {
       Color.Black
     } else {
       Color.White
@@ -110,16 +116,31 @@ fun AppFloatingNavBar(
       else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
+  val subtleGlassBorderColor =
+    if (isLightSurface) Color.Black.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.14f)
+
   val tabBarContentModifier =
     when {
       isCyberpunk -> Modifier.border(1.dp, cyber.glowBorder, cyber.cardShape)
       isNothing -> Modifier.border(1.dp, tokens.border, RoundedCornerShape(percent = 50))
       useGlass ->
         Modifier.liquidGlass(
-          config = glassConfig,
-          shape = RoundedCornerShape(percent = 50),
-        )
-      else -> Modifier
+            config = glassConfig,
+            shape = RoundedCornerShape(percent = 50),
+          )
+          .border(0.75.dp, subtleGlassBorderColor, RoundedCornerShape(percent = 50))
+      else -> Modifier.border(0.75.dp, subtleGlassBorderColor, RoundedCornerShape(percent = 50))
+    }
+
+  val inlineAccessoryShape = RoundedCornerShape(20.dp)
+  val expandedAccessoryShape = RoundedCornerShape(24.dp)
+
+  fun accessorySurfaceModifier(shape: RoundedCornerShape): Modifier =
+    when {
+      isCyberpunk -> Modifier.border(1.dp, cyber.glowBorder, shape)
+      isNothing -> Modifier.border(1.dp, tokens.border, shape)
+      useGlass -> Modifier.liquidGlass(config = glassConfig, shape = shape).border(0.75.dp, subtleGlassBorderColor, shape)
+      else -> Modifier.border(0.75.dp, subtleGlassBorderColor, shape)
     }
 
   val selectedTabKey =
@@ -145,8 +166,14 @@ fun AppFloatingNavBar(
         FloatingMiniPlayer(
           isInline = true,
           contentColor = accessoryContentColor,
-          onClick = onAccessoryClick,
-          modifier = accessoryModifier.then(tabBarContentModifier),
+          onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+            onAccessoryClick()
+          },
+          modifier =
+            accessoryModifier
+              .then(accessoryMotionModifier)
+              .then(accessorySurfaceModifier(inlineAccessoryShape)),
         )
       }
     } else {
@@ -160,8 +187,15 @@ fun AppFloatingNavBar(
         FloatingMiniPlayer(
           isInline = false,
           contentColor = accessoryContentColor,
-          onClick = onAccessoryClick,
-          modifier = accessoryModifier.fillMaxWidth().then(tabBarContentModifier),
+          onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+            onAccessoryClick()
+          },
+          modifier =
+            accessoryModifier
+              .fillMaxWidth()
+              .then(accessoryMotionModifier)
+              .then(accessorySurfaceModifier(expandedAccessoryShape)),
         )
       }
     } else {
@@ -175,6 +209,10 @@ fun AppFloatingNavBar(
     tabBarContentModifier = tabBarContentModifier,
     inlineAccessory = inlineAccessory,
     expandedAccessory = expandedAccessory,
+    shapes =
+      FloatingTabBarDefaults.shapes(
+        accessoryShape = if (isNothing) RoundedCornerShape(100) else expandedAccessoryShape,
+      ),
     colors =
       FloatingTabBarDefaults.colors(
         backgroundColor = backgroundColor,
@@ -200,6 +238,7 @@ fun AppFloatingNavBar(
         onMusicRecognitionClick,
         musicRecognitionContentDescription,
         isNothing,
+        accessoryMotionModifier,
       ),
   ) {
     tabScreens.forEach { screen ->
@@ -210,6 +249,7 @@ fun AppFloatingNavBar(
             Text(
               text = musicRecognitionContentDescription,
               color = unselectedContentColor,
+              style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
             )
@@ -221,7 +261,10 @@ fun AppFloatingNavBar(
               tint = unselectedContentColor,
             )
           },
-          onClick = onMusicRecognitionClick,
+          onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
+            onMusicRecognitionClick()
+          },
         )
       }
 
@@ -234,6 +277,10 @@ fun AppFloatingNavBar(
               if (isNothing) stringResource(screen.titleId).uppercase()
               else stringResource(screen.titleId),
             color = if (isSelected) selectedContentColor else unselectedContentColor,
+            style =
+              MaterialTheme.typography.labelSmall.copy(
+                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+              ),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )
@@ -254,7 +301,10 @@ fun AppFloatingNavBar(
             }
           }
         },
-        onClick = { onItemClick(screen, isSelected) },
+        onClick = {
+          haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+          onItemClick(screen, isSelected)
+        },
       )
     }
 
@@ -278,7 +328,10 @@ fun AppFloatingNavBar(
             }
           }
         },
-        onClick = { onItemClick(screen, isSelected) },
+        onClick = {
+          haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+          onItemClick(screen, isSelected)
+        },
         onLongClick = onSearchLongClick,
       )
     }

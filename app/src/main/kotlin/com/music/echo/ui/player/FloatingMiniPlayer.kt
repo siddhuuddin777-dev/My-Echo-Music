@@ -43,8 +43,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -90,6 +92,7 @@ fun FloatingMiniPlayer(
   progress: Float? = null,
 ) {
   val playerConnection = LocalPlayerConnection.current ?: return
+  val haptics = LocalHapticFeedback.current
   val localMediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
   val isLanRemote by playerConnection.lanSync.isRemoteControlling.collectAsStateWithLifecycle()
   val lanRemoteMediaMetadata by
@@ -113,7 +116,7 @@ fun FloatingMiniPlayer(
   var dragStartTime by remember { mutableLongStateOf(0L) }
   var totalDragDistance by remember { mutableFloatStateOf(0f) }
   val animationSpec = remember {
-    spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessLow)
+    spring<Float>(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)
   }
   val autoSwipeThreshold =
     remember(swipeSensitivity) {
@@ -121,7 +124,7 @@ fun FloatingMiniPlayer(
     }
 
   val artSize = if (isInline) 32.dp else 44.dp
-  val artCornerRadius = if (isInline) 8.dp else 10.dp
+  val artCornerRadius = if (isInline) 9.dp else 12.dp
   val controlSize = if (isInline) 32.dp else 40.dp
 
   val currentItem = playerConnection.player.currentMediaItem
@@ -218,8 +221,10 @@ fun FloatingMiniPlayer(
 
                   if (shouldChangeSong) {
                     if (currentOffset > 0 && (canSkipPrevious || isLanRemote)) {
+                      haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                       playerConnection.seekToPrevious()
                     } else if (currentOffset <= 0 && (canSkipNext || isLanRemote)) {
+                      haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                       playerConnection.seekToNext()
                     }
                   }
@@ -289,7 +294,11 @@ fun FloatingMiniPlayer(
           text = resolvedTitle,
           style =
             if (isNothing) NothingTextStyles.trackTitle.copy(fontSize = 13.sp)
-            else MaterialTheme.typography.bodySmall,
+            else
+              MaterialTheme.typography.bodySmall.copy(
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = (-0.1).sp,
+              ),
           color = effectiveContentColor,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
@@ -310,7 +319,10 @@ fun FloatingMiniPlayer(
                   fontWeight = FontWeight.Medium,
                 )
               } else {
-                MaterialTheme.typography.bodyMedium
+                MaterialTheme.typography.bodyMedium.copy(
+                  fontWeight = FontWeight.SemiBold,
+                  letterSpacing = (-0.15).sp,
+                )
               },
             color = effectiveContentColor,
             maxLines = 1,
@@ -324,9 +336,9 @@ fun FloatingMiniPlayer(
               text = resolvedArtist,
               style =
                 if (isNothing) NothingTextStyles.meta.copy(fontSize = 12.5.sp, lineHeight = 16.sp)
-                else MaterialTheme.typography.bodySmall,
+                else MaterialTheme.typography.bodySmall.copy(letterSpacing = 0.sp),
               color =
-                if (isNothing) tokens.textSecondary else effectiveContentColor.copy(alpha = 0.7f),
+                if (isNothing) tokens.textSecondary else effectiveContentColor.copy(alpha = 0.68f),
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
             )
@@ -337,7 +349,10 @@ fun FloatingMiniPlayer(
       if (isNothing) {
         if (!isInline) {
           IconButton(
-            onClick = { playerConnection.seekToPrevious() },
+            onClick = {
+              haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
+              playerConnection.seekToPrevious()
+            },
             modifier = Modifier.size(32.dp),
           ) {
             Icon(
@@ -355,7 +370,10 @@ fun FloatingMiniPlayer(
             Modifier.size(if (isInline) controlSize else 44.dp)
               .clip(CircleShape)
               .background(tokens.textPrimary)
-              .clickable { playerConnection.togglePlayPause() },
+              .clickable {
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                playerConnection.togglePlayPause()
+              },
         ) {
           Icon(
             painter = painterResource(if (isPlaying) R.drawable.pause else R.drawable.play),
@@ -367,7 +385,10 @@ fun FloatingMiniPlayer(
         if (!isInline) {
           Spacer(Modifier.width(6.dp))
           IconButton(
-            onClick = { playerConnection.seekToNext() },
+            onClick = {
+              haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
+              playerConnection.seekToNext()
+            },
             modifier = Modifier.size(32.dp),
           ) {
             Icon(
@@ -380,7 +401,10 @@ fun FloatingMiniPlayer(
         }
       } else {
         IconButton(
-          onClick = { playerConnection.togglePlayPause() },
+          onClick = {
+            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+            playerConnection.togglePlayPause()
+          },
           modifier = Modifier.size(controlSize),
         ) {
           Icon(
@@ -392,7 +416,10 @@ fun FloatingMiniPlayer(
 
         if (!isInline) {
           IconButton(
-            onClick = { playerConnection.seekToNext() },
+            onClick = {
+              haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
+              playerConnection.seekToNext()
+            },
             modifier = Modifier.size(controlSize),
           ) {
             Icon(

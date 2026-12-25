@@ -1104,7 +1104,7 @@ object FloatingTabBarDefaults {
     tabBarShape: Shape = RoundedCornerShape(100),
     tabShape: Shape = RoundedCornerShape(100),
     standaloneTabShape: Shape = CircleShape,
-    accessoryShape: Shape = RoundedCornerShape(100),
+    accessoryShape: Shape = RoundedCornerShape(24.dp),
   ): FloatingTabBarShapes =
     FloatingTabBarShapes(
       tabBarShape = tabBarShape,

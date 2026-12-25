@@ -894,17 +894,44 @@ private fun ThumbnailItem(
         }
       }
     } else {
+      val playPauseArtScale by
+        animateFloatAsState(
+          targetValue = if (isPlaying || !isCurrentItem) 1f else 0.88f,
+          animationSpec =
+            androidx.compose.animation.core.spring(
+              dampingRatio = 0.72f,
+              stiffness = 360f,
+            ),
+          label = "playPauseArtScale",
+        )
+      val playPauseShadowDp by
+        androidx.compose.animation.core.animateDpAsState(
+          targetValue = if (isPlaying) 22.dp else 6.dp,
+          animationSpec =
+            androidx.compose.animation.core.spring(
+              dampingRatio = 0.82f,
+              stiffness = 340f,
+            ),
+          label = "playPauseShadow",
+        )
+      val artShape =
+        if (rotatingThumbnail) {
+          MaterialShapes.Clover8Leaf.toShape()
+        } else {
+          RoundedCornerShape(dimensions.cornerRadius)
+        }
       Box(
         modifier =
           Modifier.size(dimensions.thumbnailSize)
+            .graphicsLayer {
+              scaleX = playPauseArtScale
+              scaleY = playPauseArtScale
+              shadowElevation = playPauseShadowDp.toPx()
+              shape = artShape
+              clip = false
+            }
             .graphicsLayer { rotationZ = rotation }
-            .clip(
-              if (rotatingThumbnail) {
-                MaterialShapes.Clover8Leaf.toShape()
-              } else {
-                RoundedCornerShape(dimensions.cornerRadius)
-              },
-            )
+            .clip(artShape)
             .graphicsLayer { rotationZ = -rotation },
       ) {
         artworkContent()

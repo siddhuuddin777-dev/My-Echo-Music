@@ -736,6 +736,9 @@ fun Queue(
         val safeTo = (to.index - headerItems).coerceIn(0, mutableQueueWindows.lastIndex)
 
         mutableQueueWindows.move(safeFrom, safeTo)
+        if (safeFrom != safeTo) {
+          haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+        }
       }
 
     LaunchedEffect(reorderableState.isAnyItemDragging) {

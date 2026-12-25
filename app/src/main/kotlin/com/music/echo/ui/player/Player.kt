@@ -253,6 +253,7 @@ import echo.music.iad1tya.ui.theme.isNothingTheme
 import echo.music.iad1tya.ui.theme.nothing
 import echo.music.iad1tya.ui.utils.ShowMediaInfo
 import echo.music.iad1tya.ui.utils.ShowOffsetDialog
+import echo.music.iad1tya.ui.utils.rememberIsPowerSaveMode
 import echo.music.iad1tya.utils.PodcastProgress
 import echo.music.iad1tya.utils.dataStore
 import echo.music.iad1tya.utils.isLocalMediaId
@@ -363,13 +364,15 @@ fun BottomSheetPlayer(
   val nothingTokens = MaterialTheme.nothing
   val isCyberpunk = MaterialTheme.isCyberpunkTheme
   val cyberTokens = MaterialTheme.cyberpunk
+  val isPowerSaveMode by rememberIsPowerSaveMode()
   val playerBackgroundPref by
     rememberEnumPreference(
       key = PlayerBackgroundStyleKey,
-      defaultValue = PlayerBackgroundStyle.GRADIENT,
+      defaultValue = PlayerBackgroundStyle.LIVE_MESH,
     )
   val playerBackground =
-    if (isNothing || isCyberpunk) PlayerBackgroundStyle.DEFAULT else playerBackgroundPref
+    if (isNothing || isCyberpunk || isPowerSaveMode) PlayerBackgroundStyle.DEFAULT
+    else playerBackgroundPref
   val playerButtonsStyle by
     rememberEnumPreference(key = PlayerButtonsStyleKey, defaultValue = PlayerButtonsStyle.DEFAULT)
 
@@ -388,14 +391,26 @@ fun BottomSheetPlayer(
   val dataSaverEnabled by
     rememberPreference(key = echo.music.iad1tya.constants.DataSaverEnabledKey, defaultValue = false)
   val enableCanvasPref by rememberPreference(CanvasThumbnailAnimationKey, defaultValue = false)
-  val enableCanvas = if (dataSaverEnabled || isEpisode || isNothing || isCyberpunk) false else enableCanvasPref
+  val enableCanvas =
+    if (dataSaverEnabled || isPowerSaveMode || isEpisode || isNothing || isCyberpunk) false
+    else enableCanvasPref
 
   val shouldUseDarkButtonColors =
-    remember(playerBackground, useDarkTheme, isNothing, nothingTokens.isDark, isCyberpunk, cyberTokens.isDark) {
+    remember(
+      playerBackground,
+      useDarkTheme,
+      isPowerSaveMode,
+      isNothing,
+      nothingTokens.isDark,
+      isCyberpunk,
+      cyberTokens.isDark,
+    ) {
       if (isCyberpunk) {
         cyberTokens.isDark
       } else if (isNothing) {
         nothingTokens.isDark
+      } else if (isPowerSaveMode) {
+        true
       } else {
         when (playerBackground) {
           PlayerBackgroundStyle.BLUR,
@@ -610,6 +625,17 @@ fun BottomSheetPlayer(
   }
 
   var sliderPosition by remember { mutableStateOf<Long?>(null) }
+  val playerHaptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+  var lastScrubTickSec by remember { mutableLongStateOf(-1L) }
+  val emitScrubHaptic: (Long) -> Unit = { positionMs ->
+    val sec = positionMs / 1000L
+    if (sec != lastScrubTickSec) {
+      lastScrubTickSec = sec
+      playerHaptics.performHapticFeedback(
+        androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove,
+      )
+    }
+  }
 
   val automixDebugOverlay: @Composable () -> Unit = {
     if (automixDebugOverlayEnabled) {
@@ -1251,7 +1277,7 @@ fun BottomSheetPlayer(
   val bottomSheetBackgroundColor =
     when {
       isNothing -> nothingTokens.canvas
-      isLocalMedia -> Color.Black
+      isPowerSaveMode || isLocalMedia -> Color.Black
       playerBackground in
         listOf(
           PlayerBackgroundStyle.BLUR,
@@ -1275,7 +1301,7 @@ fun BottomSheetPlayer(
         mediaMetadata?.thumbnailUrl
           ?: playerConnection.player.currentMediaItem?.mediaMetadata?.artworkUri?.toString()
       Box(modifier = Modifier.fillMaxSize().background(bottomSheetBackgroundColor)) {
-        if (!isNothing) {
+        if (!isNothing && !isPowerSaveMode) {
           when (playerBackground) {
             PlayerBackgroundStyle.BLUR -> {
               AnimatedContent(
@@ -1336,19 +1362,23 @@ fun BottomSheetPlayer(
                 label = "GlowAnimatedContent",
               ) { colors ->
                 if (colors.isNotEmpty()) {
-                  val infiniteTransition = rememberInfiniteTransition(label = "GlowAnimation")
-
-                  val progress by
-                    infiniteTransition.animateFloat(
-                      initialValue = 0f,
-                      targetValue = 1f,
-                      animationSpec =
-                        infiniteRepeatable(
-                          animation = tween(20000, easing = LinearEasing),
-                          repeatMode = RepeatMode.Restart,
-                        ),
-                      label = "glowProgress",
-                    )
+                  val progressState = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+                  val shouldAnimateGlow = isPlaying && showCanvas && !isPowerSaveMode
+                  LaunchedEffect(shouldAnimateGlow) {
+                    if (!shouldAnimateGlow) return@LaunchedEffect
+                    var lastFrameNanos = 0L
+                    while (isActive) {
+                      androidx.compose.runtime.withFrameNanos { frameNanos ->
+                        if (lastFrameNanos != 0L) {
+                          val dtSeconds =
+                            ((frameNanos - lastFrameNanos) / 1_000_000_000f).coerceIn(0f, 0.1f)
+                          progressState.floatValue = (progressState.floatValue + dtSeconds / 20f) % 1f
+                        }
+                        lastFrameNanos = frameNanos
+                      }
+                    }
+                  }
+                  val progress = progressState.floatValue
 
                   fun rotatedColorAt(index: Int): Color {
                     val size = colors.size
@@ -1585,47 +1615,33 @@ fun BottomSheetPlayer(
             }
             PlayerBackgroundStyle.LIVE_MESH,
             PlayerBackgroundStyle.LIQUID_GLASS -> {
-              val infiniteTransition = rememberInfiniteTransition(label = "liveMeshRotation")
+              // Drive continuous rotations via frame clock into mutable floats read only inside
+              // graphicsLayer lambdas so 120Hz playback triggers zero Compose recompositions and
+              // pauses cleanly when playback pauses or the sheet collapses.
+              val anchorRotation = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+              val fastRotation = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+              val slowRotation = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+              val shouldAnimateCanvas = isPlaying && showCanvas && !isPowerSaveMode
 
-              val anchorRotation by
-                infiniteTransition.animateFloat(
-                  initialValue = 0f,
-                  targetValue = -360f,
-                  animationSpec =
-                    infiniteRepeatable(
-                      animation = tween(80000, easing = LinearEasing),
-                      repeatMode = RepeatMode.Restart,
-                    ),
-                  label = "anchorRotation",
-                )
-
-              val fastRotation by
-                infiniteTransition.animateFloat(
-                  initialValue = 0f,
-                  targetValue = 360f,
-                  animationSpec =
-                    infiniteRepeatable(
-                      animation = tween(40000, easing = LinearEasing),
-                      repeatMode = RepeatMode.Restart,
-                    ),
-                  label = "fastRotation",
-                )
-
-              val slowRotation by
-                infiniteTransition.animateFloat(
-                  initialValue = 0f,
-                  targetValue = 360f,
-                  animationSpec =
-                    infiniteRepeatable(
-                      animation = tween(60000, easing = LinearEasing),
-                      repeatMode = RepeatMode.Restart,
-                    ),
-                  label = "slowRotation",
-                )
+              LaunchedEffect(shouldAnimateCanvas) {
+                if (!shouldAnimateCanvas) return@LaunchedEffect
+                var lastFrameNanos = 0L
+                while (isActive) {
+                  androidx.compose.runtime.withFrameNanos { frameNanos ->
+                    if (lastFrameNanos != 0L) {
+                      val dtSeconds = ((frameNanos - lastFrameNanos) / 1_000_000_000f).coerceIn(0f, 0.1f)
+                      anchorRotation.floatValue = (anchorRotation.floatValue - (360f / 80f) * dtSeconds) % 360f
+                      fastRotation.floatValue = (fastRotation.floatValue + (360f / 40f) * dtSeconds) % 360f
+                      slowRotation.floatValue = (slowRotation.floatValue + (360f / 60f) * dtSeconds) % 360f
+                    }
+                    lastFrameNanos = frameNanos
+                  }
+                }
+              }
 
               AnimatedContent(
                 targetState = backgroundThumbnailUrl,
-                transitionSpec = { fadeIn(tween(1500)).togetherWith(fadeOut(tween(1500))) },
+                transitionSpec = { fadeIn(tween(1200)).togetherWith(fadeOut(tween(1200))) },
                 label = "liveMeshBackground",
               ) { thumbnailUrl ->
                 if (thumbnailUrl != null) {
@@ -1634,78 +1650,76 @@ fun BottomSheetPlayer(
                       Modifier.fillMaxSize()
                         .graphicsLayer { alpha = backgroundAlphaProvider() }
                         .graphicsLayer {
-                          scaleX = 1.7f
-                          scaleY = 1.7f
+                          scaleX = 1.65f
+                          scaleY = 1.65f
                         },
                   ) {
                     val matrix = remember {
                       val m = ColorMatrix()
-                      m.setToSaturation(1.8f)
+                      m.setToSaturation(1.75f)
                       m
                     }
-                    val colorFilter = ColorFilter.colorMatrix(matrix)
-
-                    AsyncImage(
-                      model =
+                    val colorFilter = remember(matrix) { ColorFilter.colorMatrix(matrix) }
+                    val blurModel =
+                      remember(thumbnailUrl, context) {
                         ImageRequest.Builder(context)
                           .data(thumbnailUrl)
-                          .size(128, 128)
-                          .allowHardware(false)
-                          .build(),
+                          .size(96, 96)
+                          .allowHardware(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+                          .build()
+                      }
+
+                    AsyncImage(
+                      model = blurModel,
                       contentDescription = null,
                       contentScale = ContentScale.Crop,
                       colorFilter = colorFilter,
                       modifier =
-                        Modifier.fillMaxSize().blur(100.dp).graphicsLayer {
-                          rotationZ = anchorRotation
+                        Modifier.fillMaxSize().blur(90.dp).graphicsLayer {
+                          rotationZ = anchorRotation.floatValue
                         },
                     )
 
                     AsyncImage(
-                      model =
-                        ImageRequest.Builder(context)
-                          .data(thumbnailUrl)
-                          .size(128, 128)
-                          .allowHardware(false)
-                          .build(),
+                      model = blurModel,
                       contentDescription = null,
                       contentScale = ContentScale.Crop,
                       colorFilter = colorFilter,
                       alignment = Alignment.TopStart,
                       modifier =
-                        Modifier.fillMaxSize().blur(120.dp).graphicsLayer {
-                          rotationZ = fastRotation
-                          alpha = 0.6f
+                        Modifier.fillMaxSize().blur(110.dp).graphicsLayer {
+                          rotationZ = fastRotation.floatValue
+                          alpha = 0.58f
                         },
                     )
 
                     AsyncImage(
-                      model =
-                        ImageRequest.Builder(context)
-                          .data(thumbnailUrl)
-                          .size(128, 128)
-                          .allowHardware(false)
-                          .build(),
+                      model = blurModel,
                       contentDescription = null,
                       contentScale = ContentScale.Crop,
                       colorFilter = colorFilter,
                       alignment = Alignment.BottomEnd,
                       modifier =
-                        Modifier.fillMaxSize().blur(120.dp).graphicsLayer {
-                          rotationZ = slowRotation
-                          alpha = 0.5f
+                        Modifier.fillMaxSize().blur(110.dp).graphicsLayer {
+                          rotationZ = slowRotation.floatValue
+                          alpha = 0.48f
                         },
                     )
 
                     Box(
-                      modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.2f)),
+                      modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.24f)),
                     )
                     Box(
                       modifier =
                         Modifier.fillMaxSize()
                           .background(
                             Brush.verticalGradient(
-                              listOf(Color.Transparent, Color.Black.copy(alpha = 0.25f)),
+                              colorStops =
+                                arrayOf(
+                                  0.0f to Color.Black.copy(alpha = 0.14f),
+                                  0.45f to Color.Transparent,
+                                  1.0f to Color.Black.copy(alpha = 0.36f),
+                                ),
                             ),
                           ),
                     )
@@ -2540,10 +2554,13 @@ fun BottomSheetPlayer(
           valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
           onValueChange = {
             if (!isListenTogetherGuest) {
-              sliderPosition = it.toLong()
+              val pos = it.toLong()
+              sliderPosition = pos
+              emitScrubHaptic(pos)
             }
           },
           onValueChangeFinished = {
+            lastScrubTickSec = -1L
             if (!isListenTogetherGuest) {
               sliderPosition?.let {
                 if (isCasting) {
@@ -2571,10 +2588,13 @@ fun BottomSheetPlayer(
               valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
               onValueChange = {
                 if (!isListenTogetherGuest) {
-                  sliderPosition = it.toLong()
+                  val pos = it.toLong()
+                  sliderPosition = pos
+                  emitScrubHaptic(pos)
                 }
               },
               onValueChangeFinished = {
+                lastScrubTickSec = -1L
                 if (!isListenTogetherGuest) {
                   sliderPosition?.let {
                     if (isCasting) {
@@ -2607,8 +2627,13 @@ fun BottomSheetPlayer(
               SquigglySlider(
                 value = (sliderPosition ?: effectivePosition).toFloat(),
                 valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
-                onValueChange = { sliderPosition = it.toLong() },
+                onValueChange = {
+                  val pos = it.toLong()
+                  sliderPosition = pos
+                  emitScrubHaptic(pos)
+                },
                 onValueChangeFinished = {
+                  lastScrubTickSec = -1L
                   sliderPosition?.let {
                     if (isCasting) {
                       castHandler?.seekTo(it)
@@ -2638,8 +2663,13 @@ fun BottomSheetPlayer(
               WavySlider(
                 value = (sliderPosition ?: effectivePosition).toFloat(),
                 valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
-                onValueChange = { sliderPosition = it.toLong() },
+                onValueChange = {
+                  val pos = it.toLong()
+                  sliderPosition = pos
+                  emitScrubHaptic(pos)
+                },
                 onValueChangeFinished = {
+                  lastScrubTickSec = -1L
                   sliderPosition?.let {
                     if (isCasting) {
                       castHandler?.seekTo(it)
@@ -2689,10 +2719,13 @@ fun BottomSheetPlayer(
               valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
               onValueChange = {
                 if (!isListenTogetherGuest) {
-                  sliderPosition = it.toLong()
+                  val pos = it.toLong()
+                  sliderPosition = pos
+                  emitScrubHaptic(pos)
                 }
               },
               onValueChangeFinished = {
+                lastScrubTickSec = -1L
                 if (!isListenTogetherGuest) {
                   sliderPosition?.let {
                     if (isCasting) {
@@ -3331,6 +3364,9 @@ fun BottomSheetPlayer(
 
               FilledIconButton(
                 onClick = {
+                  playerHaptics.performHapticFeedback(
+                    androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm,
+                  )
                   if (isListenTogetherGuest) {
                     playerConnection.toggleMute()
                     return@FilledIconButton
@@ -3469,6 +3505,9 @@ fun BottomSheetPlayer(
                 Spacer(Modifier.width(20.dp))
                 NothingCircleTransportButton(
                   onClick = {
+                    playerHaptics.performHapticFeedback(
+                      androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm,
+                    )
                     if (isListenTogetherGuest) {
                       playerConnection.toggleMute()
                     } else if (isCasting) {
@@ -3540,6 +3579,9 @@ fun BottomSheetPlayer(
                       interactionSource = remember { MutableInteractionSource() },
                       indication = null,
                     ) {
+                      playerHaptics.performHapticFeedback(
+                        androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm,
+                      )
                       if (isListenTogetherGuest) {
                         playerConnection.toggleMute()
                         return@clickable

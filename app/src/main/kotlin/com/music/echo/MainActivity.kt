@@ -1037,7 +1037,7 @@ class MainActivity : ComponentActivity() {
             label = "navBarHeight",
           )
 
-        val (useFloatingNavBar) = rememberPreference(UseFloatingNavBarKey, defaultValue = false)
+        val (useFloatingNavBar) = rememberPreference(UseFloatingNavBarKey, defaultValue = true)
         val (collapseNavBarOnScroll) =
           rememberPreference(CollapseNavBarOnScrollKey, defaultValue = true)
         val floatingNavBarScrollConnection =
@@ -1325,10 +1325,10 @@ class MainActivity : ComponentActivity() {
           }
 
         val (liquidGlassGlobalEnabled) =
-          rememberPreference(LiquidGlassGlobalEnabledKey, defaultValue = false)
+          rememberPreference(LiquidGlassGlobalEnabledKey, defaultValue = true)
         val (liquidGlassVibrancy) = rememberPreference(LiquidGlassVibrancyKey, defaultValue = 1f)
         val (liquidGlassBlurRadius) =
-          rememberPreference(LiquidGlassBlurRadiusKey, defaultValue = 8f)
+          rememberPreference(LiquidGlassBlurRadiusKey, defaultValue = 12f)
         val (liquidGlassLensHeight) =
           rememberPreference(LiquidGlassLensHeightKey, defaultValue = 0.5f)
         val (liquidGlassLensAmount) =
@@ -1415,9 +1415,10 @@ class MainActivity : ComponentActivity() {
                 when (hapticFeedbackType) {
                   androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress ->
                     hapticHelper.performHaptic(HapticType.LONG_PRESS)
-                  androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove -> {
-                    // Do not invoke hapticHelper for TextHandleMove
-                  }
+                  androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove,
+                  androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick,
+                  androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentFrequentTick ->
+                    hapticHelper.performHaptic(HapticType.SLIDER_TICK)
                   else -> hapticHelper.performHaptic(HapticType.CLICK)
                 }
               }
@@ -1698,6 +1699,17 @@ class MainActivity : ComponentActivity() {
                     }
 
                   if (useFloatingNavBar) {
+                    val accessoryMotionModifier =
+                      remember(playerBottomSheetState) {
+                        Modifier.graphicsLayer {
+                          val p = playerBottomSheetState.progress.coerceIn(0f, 1f)
+                          val scale = 1f - 0.05f * p
+                          scaleX = scale
+                          scaleY = scale
+                          translationY = -72.dp.toPx() * p
+                          alpha = (1f - p * 3.0f).coerceIn(0f, 1f)
+                        }
+                      }
                     AppFloatingNavBar(
                       navigationItems = navigationItems,
                       currentRoute = currentRoute,
@@ -1706,6 +1718,7 @@ class MainActivity : ComponentActivity() {
                       pureBlack = pureBlack,
                       showPlayerAccessory = hasDockedPlayerAccessory,
                       onAccessoryClick = { playerBottomSheetState.expandSoft() },
+                      accessoryMotionModifier = accessoryMotionModifier,
                       onMusicRecognitionClick = onMusicRecognitionClick,
                       musicRecognitionContentDescription = stringResource(R.string.recognition),
                       onSearchLongClick = onRailSearchLongClick,

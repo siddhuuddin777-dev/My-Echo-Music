@@ -143,6 +143,9 @@ fun MetroLyricsLine(
 ) {
   val isNothing = MaterialTheme.isNothingTheme
   val nothingTokens = MaterialTheme.nothing
+  val isPowerSaveMode by echo.music.iad1tya.ui.utils.rememberIsPowerSaveMode()
+  val (lyricsGlowEnabled) =
+    rememberPreference(echo.music.iad1tya.constants.LyricsGlowEffectKey, true)
   val (romanizeAsMain) = rememberPreference(LyricsRomanizeAsMainKey, false)
 
   val romanizedTextState by entry.romanizedTextFlow.collectAsState()
@@ -182,13 +185,14 @@ fun MetroLyricsLine(
   val animatedAlpha by
     animateFloatAsState(
       targetValue = targetAlpha,
-      animationSpec = tween(durationMillis = 300),
+      animationSpec = tween(durationMillis = 280),
       label = "lineAlpha",
     )
 
   val targetBlur =
     if (
       !isNothing &&
+        !isPowerSaveMode &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
         isSynced &&
         isAutoScrollActive &&
@@ -197,10 +201,10 @@ fun MetroLyricsLine(
         distanceFromCurrent > 0
     ) {
       when (distanceFromCurrent) {
-        1 -> 1.2.dp
-        2 -> 2.2.dp
-        3 -> 3.0.dp
-        else -> 3.6.dp
+        1 -> 1.3.dp
+        2 -> 2.4.dp
+        3 -> 3.2.dp
+        else -> 3.8.dp
       }
     } else {
       0.dp
@@ -209,7 +213,7 @@ fun MetroLyricsLine(
   val animatedBlur by
     animateDpAsState(
       targetValue = targetBlur,
-      animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+      animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
       label = "lineBlur",
     )
 
@@ -219,11 +223,15 @@ fun MetroLyricsLine(
         when {
           isNothing && isSynced && isActive -> 1.03f
           isNothing && isSynced -> 0.96f
+          isSynced && isActive && !entry.isBackground -> 1.04f
           isActive || !isSynced -> 1f
-          else -> 0.98f
+          else -> 0.96f
         },
       animationSpec =
-        tween(durationMillis = if (isNothing) 220 else 400, easing = FastOutSlowInEasing),
+        spring(
+          dampingRatio = 0.78f,
+          stiffness = if (isNothing) 420f else 340f,
+        ),
       label = "lineScale",
     )
 
@@ -299,6 +307,24 @@ fun MetroLyricsLine(
   val effectiveTextSize =
     if (isSynced) lyricsTextSize else (lyricsTextSize * 0.88f).coerceAtLeast(24f)
 
+  val activeGlowShadow =
+    if (
+      !isNothing &&
+        !isPowerSaveMode &&
+        lyricsGlowEnabled &&
+        isSynced &&
+        isActive &&
+        !entry.isBackground
+    ) {
+      androidx.compose.ui.graphics.Shadow(
+        color = expressiveAccent.copy(alpha = 0.45f),
+        offset = androidx.compose.ui.geometry.Offset.Zero,
+        blurRadius = 18f,
+      )
+    } else {
+      null
+    }
+
   val lyricStyle =
     TextStyle(
       fontFamily = if (isNothing) NothingFonts.Sans else null,
@@ -308,6 +334,7 @@ fun MetroLyricsLine(
       lineHeight = (effectiveTextSize * lyricsLineSpacing).sp,
       letterSpacing = 0.sp,
       textAlign = agentTextAlign,
+      shadow = activeGlowShadow,
       platformStyle = PlatformTextStyle(includeFontPadding = false),
       lineHeightStyle =
         LineHeightStyle(

@@ -222,9 +222,9 @@ fun Lyrics(
   val romanizeChineseLyrics by rememberPreference(LyricsRomanizeChineseKey, true)
   val romanizeHindiLyrics by rememberPreference(LyricsRomanizeHindiKey, true)
   val romanizePunjabiLyrics by rememberPreference(LyricsRomanizePunjabiKey, true)
-  val lyricsGlowEffect by rememberPreference(LyricsGlowEffectKey, false)
+  val lyricsGlowEffect by rememberPreference(LyricsGlowEffectKey, true)
   val lyricsAnimationStyle by
-    rememberEnumPreference(LyricsAnimationStyleKey, LyricsAnimationStyle.echomusic_1)
+    rememberEnumPreference(LyricsAnimationStyleKey, LyricsAnimationStyle.APPLE)
   val lyricsTextSize = 34f
   val lyricsLineSpacing = 1.21f
   val lyricsStandardBlur by rememberPreference(LyricsStandardBlurKey, false)
@@ -250,7 +250,7 @@ fun Lyrics(
   val playerBackground by
     rememberEnumPreference(
       key = PlayerBackgroundStyleKey,
-      defaultValue = PlayerBackgroundStyle.GRADIENT,
+      defaultValue = PlayerBackgroundStyle.LIVE_MESH,
     )
 
   val darkTheme by rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.AUTO)
@@ -677,8 +677,7 @@ fun Lyrics(
       if (kotlin.math.abs(offset) > 4) {
         lazyListState.animateScrollBy(
           value = offset.toFloat(),
-          animationSpec =
-            spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessLow),
+          animationSpec = spring(dampingRatio = 0.86f, stiffness = 260f),
         )
       }
     } else {
@@ -999,6 +998,9 @@ fun Lyrics(
                     else showMaxSelectionToast = true
                   }
                 } else if (isSynced && changeLyrics && !isGuest) {
+                  hapticFeedback.performHapticFeedback(
+                    androidx.compose.ui.hapticfeedback.HapticFeedbackType.ContextClick,
+                  )
                   val offset = currentSong?.song?.lyricsOffset ?: 0
                   playerConnection.seekTo((item.time - offset).coerceAtLeast(0))
                   scope.launch {
@@ -1016,7 +1018,11 @@ fun Lyrics(
                       if (kotlin.math.abs(scrollOffset) > 10) {
                         lazyListState.animateScrollBy(
                           value = scrollOffset.toFloat(),
-                          animationSpec = tween(durationMillis = 1500),
+                          animationSpec =
+                            spring(
+                              dampingRatio = Spring.DampingRatioNoBouncy,
+                              stiffness = Spring.StiffnessMediumLow,
+                            ),
                         )
                       }
                     }
