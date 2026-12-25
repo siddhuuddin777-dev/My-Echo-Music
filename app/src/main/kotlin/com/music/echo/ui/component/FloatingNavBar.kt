@@ -135,12 +135,24 @@ fun AppFloatingNavBar(
   val inlineAccessoryShape = RoundedCornerShape(20.dp)
   val expandedAccessoryShape = RoundedCornerShape(24.dp)
 
-  fun accessorySurfaceModifier(shape: RoundedCornerShape): Modifier =
+  val inlineAccessorySurfaceModifier =
     when {
-      isCyberpunk -> Modifier.border(1.dp, cyber.glowBorder, shape)
-      isNothing -> Modifier.border(1.dp, tokens.border, shape)
-      useGlass -> Modifier.liquidGlass(config = glassConfig, shape = shape).border(0.75.dp, subtleGlassBorderColor, shape)
-      else -> Modifier.border(0.75.dp, subtleGlassBorderColor, shape)
+      isCyberpunk -> Modifier.border(1.dp, cyber.glowBorder, inlineAccessoryShape)
+      isNothing -> Modifier.border(1.dp, tokens.border, inlineAccessoryShape)
+      useGlass ->
+        Modifier.liquidGlass(config = glassConfig, shape = inlineAccessoryShape)
+          .border(0.75.dp, subtleGlassBorderColor, inlineAccessoryShape)
+      else -> Modifier.border(0.75.dp, subtleGlassBorderColor, inlineAccessoryShape)
+    }
+
+  val expandedAccessorySurfaceModifier =
+    when {
+      isCyberpunk -> Modifier.border(1.dp, cyber.glowBorder, expandedAccessoryShape)
+      isNothing -> Modifier.border(1.dp, tokens.border, expandedAccessoryShape)
+      useGlass ->
+        Modifier.liquidGlass(config = glassConfig, shape = expandedAccessoryShape)
+          .border(0.75.dp, subtleGlassBorderColor, expandedAccessoryShape)
+      else -> Modifier.border(0.75.dp, subtleGlassBorderColor, expandedAccessoryShape)
     }
 
   val selectedTabKey =
@@ -173,7 +185,7 @@ fun AppFloatingNavBar(
           modifier =
             accessoryModifier
               .then(accessoryMotionModifier)
-              .then(accessorySurfaceModifier(inlineAccessoryShape)),
+              .then(inlineAccessorySurfaceModifier),
         )
       }
     } else {
@@ -195,7 +207,7 @@ fun AppFloatingNavBar(
             accessoryModifier
               .fillMaxWidth()
               .then(accessoryMotionModifier)
-              .then(accessorySurfaceModifier(expandedAccessoryShape)),
+              .then(expandedAccessorySurfaceModifier),
         )
       }
     } else {

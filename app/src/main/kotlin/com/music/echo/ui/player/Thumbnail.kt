@@ -895,7 +895,7 @@ private fun ThumbnailItem(
       }
     } else {
       val playPauseArtScale by
-        animateFloatAsState(
+        androidx.compose.animation.core.animateFloatAsState(
           targetValue = if (isPlaying || !isCurrentItem) 1f else 0.88f,
           animationSpec =
             androidx.compose.animation.core.spring(

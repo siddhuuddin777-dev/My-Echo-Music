@@ -228,7 +228,7 @@ fun MetroLyricsLine(
           else -> 0.96f
         },
       animationSpec =
-        spring(
+        androidx.compose.animation.core.spring(
           dampingRatio = 0.78f,
           stiffness = if (isNothing) 420f else 340f,
         ),
