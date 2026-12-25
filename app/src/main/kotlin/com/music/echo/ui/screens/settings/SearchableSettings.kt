@@ -634,12 +634,6 @@ fun getAllSearchableSettings(): List<SearchableSetting> {
       "settings/appearance",
     ),
     SearchableSetting(
-      stringResource(R.string.launch_intro),
-      stringResource(R.string.launch_intro_desc),
-      "Appearance",
-      "settings/appearance",
-    ),
-    SearchableSetting(
       stringResource(R.string.enable_proxy),
       stringResource(R.string.enable_proxy_desc),
       "Content",

@@ -347,6 +347,8 @@ dependencies {
   implementation(libs.ffmpeg.kit.audio)
   implementation("io.github.dokar3:quickjs-kt-android:1.0.14")
   implementation("com.microsoft.onnxruntime:onnxruntime-android:1.28.0")
+  // Optional Nothing Phone Glyph Bar / Matrix SDK (safe reflection fallback if absent)
+  implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("glyph-matrix-sdk-*.aar"))))
 
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)

@@ -98,6 +98,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalClipboard
@@ -254,6 +255,94 @@ fun Queue(
   val playerConnection = LocalPlayerConnection.current ?: return
   val isPlaying by playerConnection.isEffectivelyPlaying.collectAsState()
   val repeatMode by playerConnection.repeatMode.collectAsState()
+
+  // On-demand Nothing Phone (4a) Glyph Bar visualizer — ALWAYS defaults to OFF.
+  var glyphEnabled by remember { mutableStateOf(false) }
+  val glyphController =
+    remember(context) {
+      echo.music.iad1tya.ui.utils.GlyphBarVisualizerController(
+        echo.music.iad1tya.ui.utils.ReflectionGlyphBackend(context),
+      )
+    }
+  val audioSessionId by
+    androidx.compose.runtime.produceState(
+      initialValue = playerConnection.player.audioSessionId,
+      key1 = playerConnection.player,
+    ) {
+      val listener =
+        object : Player.Listener {
+          override fun onAudioSessionIdChanged(audioSessionId: Int) {
+            value = audioSessionId
+          }
+        }
+      value = playerConnection.player.audioSessionId
+      playerConnection.player.addListener(listener)
+      awaitDispose { playerConnection.player.removeListener(listener) }
+    }
+  val recordAudioPermissionLauncher =
+    androidx.activity.compose.rememberLauncherForActivityResult(
+      contract = androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+      if (granted) {
+        if (!glyphController.isAvailable) {
+          glyphEnabled = false
+          Toast.makeText(context, "Glyph Interface unavailable on this device", Toast.LENGTH_SHORT)
+            .show()
+        } else {
+          glyphEnabled = true
+        }
+      } else {
+        glyphEnabled = false
+        Toast.makeText(context, "Audio permission required for Glyph visualizer", Toast.LENGTH_SHORT)
+          .show()
+      }
+    }
+  val toggleGlyph: () -> Unit = {
+    val turningOn = !glyphEnabled
+    haptic.performHapticFeedback(
+      if (turningOn) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
+    )
+    if (!turningOn) {
+      glyphEnabled = false
+    } else if (!glyphController.isAvailable) {
+      Toast.makeText(context, "Glyph Interface unavailable on this device", Toast.LENGTH_SHORT)
+        .show()
+    } else if (
+      androidx.core.content.ContextCompat.checkSelfPermission(
+        context,
+        android.Manifest.permission.RECORD_AUDIO,
+      ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    ) {
+      glyphEnabled = true
+    } else {
+      recordAudioPermissionLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
+    }
+  }
+  LaunchedEffect(glyphEnabled, isPlaying, audioSessionId) {
+    val active = glyphEnabled && isPlaying
+    playerConnection.service.setGlyphVisualizerActive(active)
+    if (active) {
+      delay(80L)
+      glyphController.start(
+        audioSessionId = playerConnection.player.audioSessionId,
+        onUnavailable = {
+          glyphEnabled = false
+          playerConnection.service.setGlyphVisualizerActive(false)
+        },
+      )
+    } else {
+      glyphController.stop()
+      if (!isPlaying && glyphEnabled) {
+        glyphEnabled = false
+      }
+    }
+  }
+  androidx.compose.runtime.DisposableEffect(glyphController, playerConnection) {
+    onDispose {
+      glyphController.stop()
+      playerConnection.service.setGlyphVisualizerActive(false)
+    }
+  }
 
   val currentWindowIndex by playerConnection.currentWindowIndex.collectAsState()
   val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
@@ -423,6 +512,32 @@ fun Queue(
             playerBackground = playerBackground,
           )
 
+          PlayerQueueButton(
+            icon = R.drawable.ic_glyph_bar,
+            onClick = toggleGlyph,
+            isActive = glyphEnabled,
+            enabled = !isListenTogetherGuest,
+            shape = middleShape,
+            modifier =
+              Modifier.size(buttonSize)
+                .then(
+                  if (glyphEnabled) {
+                    Modifier.graphicsLayer {
+                      shadowElevation = 10.dp.toPx()
+                      ambientShadowColor = textButtonColor.copy(alpha = 0.7f)
+                      spotShadowColor = textButtonColor.copy(alpha = 0.7f)
+                      shape = middleShape
+                      clip = false
+                    }
+                  } else Modifier,
+                ),
+            textButtonColor = textButtonColor,
+            iconButtonColor = iconButtonColor,
+            iconSize = iconSize,
+            textBackgroundColor = TextBackgroundColor,
+            playerBackground = playerBackground,
+          )
+
           if (!isEpisode) {
             PlayerQueueButton(
               icon = R.drawable.lyrics,
@@ -554,7 +669,7 @@ fun Queue(
 
           Row(
             horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-            modifier = Modifier.width(120.dp),
+            modifier = Modifier.width(176.dp),
           ) {
             ToggleButton(
               checked = false,
@@ -577,6 +692,34 @@ fun Queue(
                   ),
                 contentDescription = null,
                 modifier = Modifier.size(30.dp),
+              )
+            }
+
+            ToggleButton(
+              checked = glyphEnabled,
+              onCheckedChange = { toggleGlyph() },
+              enabled = !isListenTogetherGuest,
+              shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
+              modifier =
+                Modifier.height(56.dp)
+                  .weight(1f)
+                  .graphicsLayer {
+                    val s = if (glyphEnabled) 1.04f else 1f
+                    scaleX = s
+                    scaleY = s
+                  },
+              colors =
+                ToggleButtonDefaults.toggleButtonColors(
+                  containerColor = TextBackgroundColor.copy(alpha = 0.2f),
+                  contentColor = TextBackgroundColor,
+                  checkedContainerColor = TextBackgroundColor.copy(alpha = 0.56f),
+                  checkedContentColor = Color.White,
+                ),
+            ) {
+              Icon(
+                painter = painterResource(id = R.drawable.ic_glyph_bar),
+                contentDescription = "Glyph Bar Visualizer",
+                modifier = Modifier.size(26.dp),
               )
             }
 

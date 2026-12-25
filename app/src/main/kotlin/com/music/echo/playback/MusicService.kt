@@ -957,6 +957,10 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
   private var secondaryPlayer: ExoPlayer? = null
   private var fadingPlayer: ExoPlayer? = null
   val isCrossfading = MutableStateFlow(false)
+
+  fun setGlyphVisualizerActive(active: Boolean) {
+    glyphVisualizerActive.value = active
+  }
   val isAutomixing = MutableStateFlow(false)
   private var crossfadeJob: Job? = null
 

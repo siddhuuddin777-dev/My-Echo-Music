@@ -158,6 +158,12 @@
     public java.lang.Object getResult();
 }
 
+## Nothing Phone Glyph Bar SDK (accessed via reflection; keep safely even if AAR absent)
+-dontwarn com.nothing.ketchum.**
+-dontwarn com.nothing.thirdparty.**
+-keep class com.nothing.ketchum.** { *; }
+-keep class com.nothing.thirdparty.** { *; }
+
 # =============================================================================
 # Kotlin Metadata / Reflection
 # =============================================================================
