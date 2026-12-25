@@ -144,7 +144,7 @@ class PlayerConnection(
       .stateIn(
         scope,
         SharingStarted.Lazily,
-        initialState.third,
+        isPlaying.value,
       )
 
   val mediaMetadata =
