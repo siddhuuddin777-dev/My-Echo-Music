@@ -368,11 +368,12 @@ fun GridItem(
   val gridHeight = currentGridThumbnailHeight()
   Column(
     modifier =
-      if (fillMaxWidth) {
-        modifier.padding(12.dp).fillMaxWidth()
-      } else {
-        modifier.padding(12.dp).width(gridHeight * thumbnailRatio)
-      },
+      (if (fillMaxWidth) {
+          modifier.padding(12.dp).fillMaxWidth()
+        } else {
+          modifier.padding(12.dp).width(gridHeight * thumbnailRatio)
+        })
+        .pressDepth(pressedScale = 0.97f),
   ) {
     BoxWithConstraints(
       contentAlignment = Alignment.Center,

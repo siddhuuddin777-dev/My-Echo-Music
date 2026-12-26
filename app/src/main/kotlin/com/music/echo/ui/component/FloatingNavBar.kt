@@ -119,6 +119,8 @@ fun AppFloatingNavBar(
   val subtleGlassBorderColor =
     if (isLightSurface) Color.Black.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.14f)
 
+  val isPowerSaveMode = echo.music.iad1tya.ui.utils.LocalIsPowerSaveMode.current
+
   val tabBarContentModifier =
     when {
       isCyberpunk -> Modifier.border(1.dp, cyber.glowBorder, cyber.cardShape)
@@ -127,9 +129,14 @@ fun AppFloatingNavBar(
         Modifier.liquidGlass(
             config = glassConfig,
             shape = RoundedCornerShape(percent = 50),
+            applyHighlight = false,
           )
-          .border(0.75.dp, subtleGlassBorderColor, RoundedCornerShape(percent = 50))
-      else -> Modifier.border(0.75.dp, subtleGlassBorderColor, RoundedCornerShape(percent = 50))
+          .rimLightBorder(shape = RoundedCornerShape(percent = 50))
+      else ->
+        Modifier.rimLightBorder(
+          shape = RoundedCornerShape(percent = 50),
+          powerSaveFallbackColor = if (isPowerSaveMode) subtleGlassBorderColor.copy(alpha = 0.08f) else null,
+        )
     }
 
   val inlineAccessoryShape = RoundedCornerShape(20.dp)
@@ -140,9 +147,13 @@ fun AppFloatingNavBar(
       isCyberpunk -> Modifier.border(1.dp, cyber.glowBorder, cyber.cardShape)
       isNothing -> Modifier.border(1.dp, tokens.border, inlineAccessoryShape)
       useGlass ->
-        Modifier.liquidGlass(config = glassConfig, shape = inlineAccessoryShape)
-          .border(0.75.dp, subtleGlassBorderColor, inlineAccessoryShape)
-      else -> Modifier.border(0.75.dp, subtleGlassBorderColor, inlineAccessoryShape)
+        Modifier.liquidGlass(
+            config = glassConfig,
+            shape = inlineAccessoryShape,
+            applyHighlight = false,
+          )
+          .rimLightBorder(shape = inlineAccessoryShape)
+      else -> Modifier.rimLightBorder(shape = inlineAccessoryShape)
     }
 
   val expandedAccessorySurfaceModifier =
@@ -150,9 +161,13 @@ fun AppFloatingNavBar(
       isCyberpunk -> Modifier.border(1.dp, cyber.glowBorder, cyber.cardShape)
       isNothing -> Modifier.border(1.dp, tokens.border, expandedAccessoryShape)
       useGlass ->
-        Modifier.liquidGlass(config = glassConfig, shape = expandedAccessoryShape)
-          .border(0.75.dp, subtleGlassBorderColor, expandedAccessoryShape)
-      else -> Modifier.border(0.75.dp, subtleGlassBorderColor, expandedAccessoryShape)
+        Modifier.liquidGlass(
+            config = glassConfig,
+            shape = expandedAccessoryShape,
+            applyHighlight = false,
+          )
+          .rimLightBorder(shape = expandedAccessoryShape)
+      else -> Modifier.rimLightBorder(shape = expandedAccessoryShape)
     }
 
   val selectedTabKey =
@@ -242,8 +257,8 @@ fun AppFloatingNavBar(
           },
       ),
     elevations =
-      if (isNothing) FloatingTabBarDefaults.elevations(0.dp, 0.dp)
-      else FloatingTabBarDefaults.elevations(),
+      if (isNothing || isPowerSaveMode) FloatingTabBarDefaults.elevations(0.dp, 0.dp)
+      else FloatingTabBarDefaults.elevations(inlineElevation = 6.dp, expandedElevation = 10.dp),
     // The tab content lambdas are captured once per contentKey, so anything they
     // close over (selection, colors, recognition callback/label) must be part of the
     // key to avoid stale UI.

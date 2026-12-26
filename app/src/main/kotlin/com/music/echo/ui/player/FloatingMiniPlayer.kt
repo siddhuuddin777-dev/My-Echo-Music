@@ -64,9 +64,12 @@ import echo.music.iad1tya.constants.SwipeSensitivityKey
 import echo.music.iad1tya.constants.SwipeThumbnailKey
 import echo.music.iad1tya.extensions.togglePlayPause
 import echo.music.iad1tya.ui.component.NothingCircularProgressArtwork
+import echo.music.iad1tya.ui.component.dynamicArtworkShadow
+import echo.music.iad1tya.ui.component.rememberDominantArtworkColor
 import echo.music.iad1tya.ui.theme.NothingTextStyles
 import echo.music.iad1tya.ui.theme.isNothingTheme
 import echo.music.iad1tya.ui.theme.nothing
+import echo.music.iad1tya.ui.utils.LocalIsPowerSaveMode
 import echo.music.iad1tya.utils.rememberPreference
 import kotlin.math.abs
 import kotlin.math.exp
@@ -152,13 +155,19 @@ fun FloatingMiniPlayer(
       if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) Color.Black else Color.White
     }
 
-  // iOS 26 style press response: the whole glass pill grows slightly while touched.
+  val isPowerSaveMode = LocalIsPowerSaveMode.current
+  val isAppInForeground = echo.music.iad1tya.ui.utils.LocalIsAppInForeground.current
   val pressInteractionSource = remember { MutableInteractionSource() }
   val isPressed by pressInteractionSource.collectIsPressedAsState()
   val pressScale by
     animateFloatAsState(
-      targetValue = if (isPressed) 1.04f else 1f,
-      animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+      targetValue = if (!isPowerSaveMode && isAppInForeground && isPressed) 0.97f else 1f,
+      animationSpec =
+        if (!isPowerSaveMode && isAppInForeground) {
+          spring(dampingRatio = 0.68f, stiffness = 560f)
+        } else {
+          androidx.compose.animation.core.snap()
+        },
       label = "accessoryPressScale",
     )
 
@@ -254,7 +263,6 @@ fun FloatingMiniPlayer(
     ) {
       val isNothing = MaterialTheme.isNothingTheme
       val tokens = MaterialTheme.nothing
-      val isAppInForeground = echo.music.iad1tya.ui.utils.LocalIsAppInForeground.current
       if (isNothing && !isInline) {
         var polledProgress by remember(mediaMetadata?.id) { mutableFloatStateOf(0f) }
         LaunchedEffect(progress, isPlaying, isAppInForeground, mediaMetadata?.id) {
@@ -287,6 +295,14 @@ fun FloatingMiniPlayer(
               .size(160, 160)
               .build()
           }
+        val dominantArtColor by
+          rememberDominantArtworkColor(
+            artworkUrl = resolvedArtwork,
+            fallbackColor = Color.Transparent,
+            enabled = !isNothing,
+          )
+        val miniArtShape = if (isNothing) CircleShape else RoundedCornerShape(artCornerRadius)
+        val isDarkSurface = MaterialTheme.colorScheme.surface.luminance() <= 0.5f
         AsyncImage(
           model = artworkRequest,
           placeholder = painterResource(R.drawable.music_note),
@@ -296,7 +312,20 @@ fun FloatingMiniPlayer(
           contentScale = ContentScale.Crop,
           modifier =
             Modifier.size(artSize)
-              .clip(if (isNothing) CircleShape else RoundedCornerShape(artCornerRadius))
+              .then(
+                if (!isNothing) {
+                  Modifier.dynamicArtworkShadow(
+                    tintColor = dominantArtColor,
+                    isPlaying = isPlaying,
+                    shape = miniArtShape,
+                    isMini = true,
+                    isDarkSurface = isDarkSurface,
+                  )
+                } else {
+                  Modifier
+                },
+              )
+              .clip(miniArtShape)
               .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
         )
       }

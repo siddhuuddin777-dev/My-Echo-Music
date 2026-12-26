@@ -135,6 +135,7 @@ fun Modifier.liquidGlass(
   shape: CornerBasedShape = RoundedCornerShape(0.dp),
   applyEdgeEffects: Boolean = true,
   blurRadiusDp: Float = config.blurRadius,
+  applyHighlight: Boolean = true,
 ): Modifier {
   if (!isGlassSupported()) return this
   val isPowerSaveMode = echo.music.iad1tya.ui.utils.LocalIsPowerSaveMode.current
@@ -188,7 +189,7 @@ fun Modifier.liquidGlass(
         )
       }
     },
-    highlight = if (applyEdgeEffects) ({ Highlight.Default }) else null,
+    highlight = if (applyEdgeEffects && applyHighlight) ({ Highlight.Default }) else null,
     shadow = if (applyEdgeEffects) ({ Shadow.Default }) else null,
     onDrawSurface = {
       if (config.surfaceOpacity > 0f) {

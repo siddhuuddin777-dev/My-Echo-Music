@@ -129,8 +129,12 @@ import echo.music.iad1tya.ui.component.Icon as MIcon
 import echo.music.iad1tya.ui.component.LocalGlassEffectConfig
 import echo.music.iad1tya.ui.component.NothingCircularProgressArtwork
 import echo.music.iad1tya.ui.component.NothingMiniProgressLine
+import echo.music.iad1tya.ui.component.dynamicArtworkShadow
 import echo.music.iad1tya.ui.component.isGlassSupported
 import echo.music.iad1tya.ui.component.liquidGlass
+import echo.music.iad1tya.ui.component.rememberDominantArtworkColor
+import echo.music.iad1tya.ui.component.rimLightBorder
+import androidx.compose.ui.graphics.luminance
 import echo.music.iad1tya.ui.screens.settings.DarkMode
 import echo.music.iad1tya.ui.theme.NothingRed
 import echo.music.iad1tya.ui.theme.NothingTextStyles
@@ -254,10 +258,15 @@ fun MiniPlayer(
             .border(1.dp, tokens.border, miniPlayerSquircle)
         useGlass ->
           Modifier.liquidGlass(
-            config = glassConfig,
-            shape = miniPlayerSquircle,
-          )
-        else -> Modifier.clip(miniPlayerSquircle).background(bgTint)
+              config = glassConfig,
+              shape = miniPlayerSquircle,
+              applyHighlight = false,
+            )
+            .rimLightBorder(shape = miniPlayerSquircle)
+        else ->
+          Modifier.clip(miniPlayerSquircle)
+            .background(bgTint)
+            .rimLightBorder(shape = miniPlayerSquircle)
       }
 
     Box(
@@ -564,15 +573,17 @@ private fun NewMiniPlayer(
           .let { m ->
             val shape = RoundedCornerShape(percent = 50)
             if (useGlass) {
-                m.clip(shape).liquidGlass(config = glassConfig, shape = shape)
+                m.clip(shape)
+                  .liquidGlass(config = glassConfig, shape = shape, applyHighlight = false)
+                  .rimLightBorder(shape = shape)
               } else {
-                m.clip(shape).background(bgTint)
+                m.clip(shape)
+                  .background(bgTint)
+                  .then(
+                    if (isNothing) Modifier.border(1.dp, tokens.border, shape)
+                    else Modifier.rimLightBorder(shape = shape),
+                  )
               }
-              .border(
-                1.dp,
-                if (isNothing) tokens.border else outlineColor.copy(alpha = 0.3f),
-                shape,
-              )
           },
     ) {
       if (!isNothing) {
@@ -672,10 +683,26 @@ private fun NewMiniPlayerThumbnail(
   val trackColor = outlineColor.copy(alpha = 0.2f)
   val strokeWidth = 3.dp
 
+  val isPlaying = LocalPlayerConnection.current?.isPlaying?.collectAsState()?.value == true
+  val dominantColor by
+    rememberDominantArtworkColor(
+      artworkUrl = mediaMetadata?.thumbnailUrl,
+      fallbackColor = Color.Transparent,
+    )
+  val isDarkSurface = MaterialTheme.colorScheme.surface.luminance() <= 0.5f
+
   Box(
     contentAlignment = Alignment.Center,
     modifier =
-      Modifier.size(48.dp).drawWithContent {
+      Modifier.size(48.dp)
+        .dynamicArtworkShadow(
+          tintColor = dominantColor,
+          isPlaying = isPlaying,
+          shape = CircleShape,
+          isMini = true,
+          isDarkSurface = isDarkSurface,
+        )
+        .drawWithContent {
         drawContent()
 
         val progress = progressState.progress

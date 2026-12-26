@@ -83,6 +83,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.layout.onGloballyPositioned
+import echo.music.iad1tya.ui.component.pressDepth
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
@@ -476,6 +477,8 @@ private fun SharedTransitionScope.InlineTab(
   modifier: Modifier,
   tabBarContentModifier: Modifier,
 ) {
+  val interactionSource = remember { MutableInteractionSource() }
+  val pressedElevation = (elevations.inlineElevation * 0.45f)
   Box(
     contentAlignment = Alignment.Center,
     modifier =
@@ -485,7 +488,13 @@ private fun SharedTransitionScope.InlineTab(
           animatedVisibilityScope = animatedVisibilityScope,
           zIndexInOverlay = 1f,
         )
-        .shadow(shape = shapes.tabBarShape, elevation = elevations.inlineElevation)
+        .pressDepth(
+          interactionSource = interactionSource,
+          pressedScale = 0.97f,
+          restElevation = elevations.inlineElevation,
+          pressedElevation = pressedElevation,
+          shape = shapes.tabBarShape,
+        )
         .background(color = colors.backgroundColor, shape = shapes.tabBarShape)
         .clip(shapes.tabBarShape)
         .then(tabBarContentModifier)
@@ -496,7 +505,7 @@ private fun SharedTransitionScope.InlineTab(
           },
           onLongClick = inlineTab.onLongClick,
           indication = inlineTab.indication?.invoke(),
-          interactionSource = remember { MutableInteractionSource() },
+          interactionSource = interactionSource,
         )
         .padding(sizes.tabInlineContentPadding),
   ) {
@@ -528,6 +537,8 @@ private fun SharedTransitionScope.InlineStandaloneTab(
   modifier: Modifier,
   tabBarContentModifier: Modifier,
 ) {
+  val interactionSource = remember { MutableInteractionSource() }
+  val pressedElevation = (elevations.inlineElevation * 0.45f)
   Tab(
     icon = standaloneTab.icon,
     title = standaloneTab.title,
@@ -540,7 +551,13 @@ private fun SharedTransitionScope.InlineStandaloneTab(
           animatedVisibilityScope = animatedVisibilityScope,
           zIndexInOverlay = 1f,
         )
-        .shadow(shape = shapes.standaloneTabShape, elevation = elevations.inlineElevation)
+        .pressDepth(
+          interactionSource = interactionSource,
+          pressedScale = 0.97f,
+          restElevation = elevations.inlineElevation,
+          pressedElevation = pressedElevation,
+          shape = shapes.standaloneTabShape,
+        )
         .background(color = colors.backgroundColor, shape = shapes.standaloneTabShape)
         .clip(shapes.standaloneTabShape)
         .then(tabBarContentModifier)
@@ -548,7 +565,7 @@ private fun SharedTransitionScope.InlineStandaloneTab(
           onClick = standaloneTab.onClick,
           onLongClick = standaloneTab.onLongClick,
           indication = standaloneTab.indication?.invoke(),
-          interactionSource = remember { MutableInteractionSource() },
+          interactionSource = interactionSource,
         ),
   )
 }
@@ -771,6 +788,7 @@ private fun SharedTransitionScope.ExpandedTabs(
       verticalAlignment = Alignment.CenterVertically,
     ) {
       scope.tabs.forEachIndexed { index, tab ->
+        val tabInteractionSource = remember { MutableInteractionSource() }
         Tab(
           isSelected = (tab.key == selectedTabKey),
           icon = {
@@ -810,12 +828,13 @@ private fun SharedTransitionScope.ExpandedTabs(
                 tabOffsets[index] = with(density) { coords.positionInParent().x.toDp() }
               }
               .skipToLookaheadSize()
+              .pressDepth(interactionSource = tabInteractionSource, pressedScale = 0.97f, shape = shapes.tabShape)
               .clip(shapes.tabShape)
               .combinedClickable(
                 onClick = tab.onClick,
                 onLongClick = tab.onLongClick,
                 indication = tab.indication?.invoke(),
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = tabInteractionSource,
               )
               .padding(sizes.tabExpandedContentPadding),
         )
@@ -834,6 +853,8 @@ private fun SharedTransitionScope.ExpandedStandaloneTab(
   modifier: Modifier,
   tabBarContentModifier: Modifier,
 ) {
+  val interactionSource = remember { MutableInteractionSource() }
+  val pressedElevation = (elevations.expandedElevation * 0.45f)
   Tab(
     icon = standaloneTab.icon,
     title = standaloneTab.title,
@@ -846,7 +867,13 @@ private fun SharedTransitionScope.ExpandedStandaloneTab(
           animatedVisibilityScope = animatedVisibilityScope,
           zIndexInOverlay = 1f,
         )
-        .shadow(shape = shapes.standaloneTabShape, elevation = elevations.expandedElevation)
+        .pressDepth(
+          interactionSource = interactionSource,
+          pressedScale = 0.97f,
+          restElevation = elevations.expandedElevation,
+          pressedElevation = pressedElevation,
+          shape = shapes.standaloneTabShape,
+        )
         .background(color = colors.backgroundColor, shape = shapes.standaloneTabShape)
         .clip(shapes.standaloneTabShape)
         .then(tabBarContentModifier)
@@ -854,7 +881,7 @@ private fun SharedTransitionScope.ExpandedStandaloneTab(
           onClick = standaloneTab.onClick,
           onLongClick = standaloneTab.onLongClick,
           indication = standaloneTab.indication?.invoke(),
-          interactionSource = remember { MutableInteractionSource() },
+          interactionSource = interactionSource,
         ),
   )
 }

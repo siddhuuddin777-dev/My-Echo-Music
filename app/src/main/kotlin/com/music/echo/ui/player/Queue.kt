@@ -140,6 +140,8 @@ import echo.music.iad1tya.ui.component.MediaMetadataListItem
 import echo.music.iad1tya.ui.component.NothingDottedDivider
 import echo.music.iad1tya.ui.component.NothingPillButton
 import echo.music.iad1tya.ui.component.NothingSectionHeader
+import echo.music.iad1tya.ui.component.pressDepth
+import echo.music.iad1tya.ui.component.rimLightBorder
 import echo.music.iad1tya.ui.menu.PlayerMenu
 import echo.music.iad1tya.ui.menu.QueueMenu
 import echo.music.iad1tya.ui.menu.SelectionMediaMetadataMenu
@@ -450,6 +452,7 @@ fun Queue(
             else -> TextBackgroundColor.copy(alpha = 0.78f)
           }
 
+        val toggleShape = RoundedCornerShape(14.dp)
         Row(
           horizontalArrangement = Arrangement.SpaceEvenly,
           verticalAlignment = Alignment.CenterVertically,
@@ -467,8 +470,18 @@ fun Queue(
               contentAlignment = Alignment.Center,
               modifier =
                 Modifier.size(46.dp)
-                  .clip(RoundedCornerShape(14.dp))
+                  .pressDepth(pressedScale = 0.97f, shape = toggleShape)
+                  .clip(toggleShape)
                   .background(if (showInlineLyrics) activeToggleBg else Color.Transparent)
+                  .then(
+                    if (showInlineLyrics && !isNothing && !isCyberpunk) {
+                      Modifier.rimLightBorder(
+                        shape = toggleShape,
+                        topAlpha = 0.12f,
+                        bottomAlpha = 0.01f,
+                      )
+                    } else Modifier,
+                  )
                   .clickable {
                     haptic.performHapticFeedback(
                       if (showInlineLyrics) HapticFeedbackType.ToggleOff
@@ -490,7 +503,8 @@ fun Queue(
             contentAlignment = Alignment.Center,
             modifier =
               Modifier.size(46.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .pressDepth(pressedScale = 0.97f, shape = toggleShape)
+                .clip(toggleShape)
                 .clickable {
                   haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
                   showAudioDeviceBottomSheet = true
@@ -512,7 +526,8 @@ fun Queue(
             contentAlignment = Alignment.Center,
             modifier =
               Modifier.size(46.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .pressDepth(pressedScale = 0.97f, shape = toggleShape)
+                .clip(toggleShape)
                 .then(
                   if (glyphEnabled) {
                     Modifier.graphicsLayer {
@@ -521,7 +536,7 @@ fun Queue(
                         (if (isNothing) NothingRed else Color.White).copy(alpha = 0.55f)
                       spotShadowColor =
                         (if (isNothing) NothingRed else Color.White).copy(alpha = 0.55f)
-                      shape = RoundedCornerShape(14.dp)
+                      shape = toggleShape
                       clip = false
                     }
                   } else Modifier,
@@ -532,6 +547,15 @@ fun Queue(
                     glyphEnabled -> TextBackgroundColor.copy(alpha = 0.28f)
                     else -> Color.Transparent
                   },
+                )
+                .then(
+                  if (glyphEnabled && !isNothing && !isCyberpunk) {
+                    Modifier.rimLightBorder(
+                      shape = toggleShape,
+                      topAlpha = 0.14f,
+                      bottomAlpha = 0.02f,
+                    )
+                  } else Modifier,
                 )
                 .clickable(enabled = !isListenTogetherGuest) { toggleGlyph() },
           ) {
@@ -547,7 +571,8 @@ fun Queue(
             contentAlignment = Alignment.Center,
             modifier =
               Modifier.size(46.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .pressDepth(pressedScale = 0.97f, shape = toggleShape)
+                .clip(toggleShape)
                 .clickable {
                   haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
                   state.expandSoft()

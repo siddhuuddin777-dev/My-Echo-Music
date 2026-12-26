@@ -238,7 +238,9 @@ import echo.music.iad1tya.ui.component.PlayerSliderTrack
 import echo.music.iad1tya.ui.component.ResizableIconButton
 import echo.music.iad1tya.ui.component.SquigglySlider
 import echo.music.iad1tya.ui.component.WavySlider
+import echo.music.iad1tya.ui.component.pressDepth
 import echo.music.iad1tya.ui.component.rememberBottomSheetState
+import echo.music.iad1tya.ui.component.rimLightBorder
 import echo.music.iad1tya.ui.menu.OldPlayerMenu
 import echo.music.iad1tya.ui.menu.PlayerMenu
 import echo.music.iad1tya.ui.screens.settings.DarkMode
@@ -2131,7 +2133,15 @@ fun BottomSheetPlayer(
             }
           val applePillFg = if (isNothing) nothingTokens.textPrimary else TextBackgroundColor
           val actionBorderModifier =
-            if (isNothing) Modifier.border(1.dp, nothingTokens.border, CircleShape) else Modifier
+            if (isNothing) {
+              Modifier.border(1.dp, nothingTokens.border, CircleShape)
+            } else {
+              Modifier.rimLightBorder(
+                shape = CircleShape,
+                topAlpha = 0.13f,
+                bottomAlpha = 0.02f,
+              )
+            }
 
           Row(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -2143,6 +2153,7 @@ fun BottomSheetPlayer(
                 contentAlignment = Alignment.Center,
                 modifier =
                   Modifier.size(34.dp)
+                    .pressDepth(pressedScale = 0.97f, shape = CircleShape)
                     .clip(CircleShape)
                     .background(applePillBg)
                     .then(actionBorderModifier)
@@ -2171,6 +2182,7 @@ fun BottomSheetPlayer(
                 contentAlignment = Alignment.Center,
                 modifier =
                   Modifier.size(34.dp)
+                    .pressDepth(pressedScale = 0.97f, shape = CircleShape)
                     .clip(CircleShape)
                     .background(applePillBg)
                     .then(actionBorderModifier)
@@ -2205,6 +2217,7 @@ fun BottomSheetPlayer(
                 contentAlignment = Alignment.Center,
                 modifier =
                   Modifier.size(34.dp)
+                    .pressDepth(pressedScale = 0.97f, shape = CircleShape)
                     .clip(CircleShape)
                     .background(applePillBg)
                     .then(
@@ -2216,7 +2229,7 @@ fun BottomSheetPlayer(
                           CircleShape,
                         )
                       } else {
-                        Modifier
+                        actionBorderModifier
                       },
                     )
                     .clickable {
@@ -2239,6 +2252,7 @@ fun BottomSheetPlayer(
                 contentAlignment = Alignment.Center,
                 modifier =
                   Modifier.size(34.dp)
+                    .pressDepth(pressedScale = 0.97f, shape = CircleShape)
                     .clip(CircleShape)
                     .background(applePillBg)
                     .then(actionBorderModifier)
@@ -4253,8 +4267,21 @@ fun PlayerTopPill(
     shape = pillShape,
     color = pillContainerColor,
     contentColor = effectiveContentColor,
-    border = BorderStroke(1.dp, pillBorderColor),
-    modifier = modifier,
+    border = if (isNothing || isCyberpunk) BorderStroke(1.dp, pillBorderColor) else null,
+    modifier =
+      modifier
+        .pressDepth(pressedScale = 0.97f, shape = pillShape)
+        .then(
+          if (!isNothing && !isCyberpunk) {
+            Modifier.rimLightBorder(
+              shape = pillShape,
+              topAlpha = 0.14f,
+              bottomAlpha = 0.02f,
+            )
+          } else {
+            Modifier
+          },
+        ),
   ) {
     Row(
       verticalAlignment = Alignment.CenterVertically,
@@ -4476,7 +4503,20 @@ private fun BestPartPill(
       shape = CircleShape,
       color = pillContainerColor,
       contentColor = effectiveContentColor,
-      border = BorderStroke(1.dp, pillBorderColor),
+      border = if (isNothing) BorderStroke(1.dp, pillBorderColor) else null,
+      modifier =
+        Modifier.pressDepth(pressedScale = 0.97f, shape = CircleShape)
+          .then(
+            if (!isNothing) {
+              Modifier.rimLightBorder(
+                shape = CircleShape,
+                topAlpha = 0.14f,
+                bottomAlpha = 0.02f,
+              )
+            } else {
+              Modifier
+            },
+          ),
     ) {
       Row(
         verticalAlignment = Alignment.CenterVertically,

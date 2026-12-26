@@ -53,6 +53,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import echo.music.iad1tya.ui.component.dynamicArtworkShadow
+import echo.music.iad1tya.ui.component.rememberDominantArtworkColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -925,21 +928,28 @@ private fun ThumbnailItem(
         androidx.compose.animation.core.animateFloatAsState(
           targetValue = if (isPlaying || !isCurrentItem) 1f else 0.88f,
           animationSpec =
-            androidx.compose.animation.core.spring(
-              dampingRatio = 0.72f,
-              stiffness = 360f,
-            ),
+            if (isAppInForeground && !isPowerSaveMode) {
+              androidx.compose.animation.core.spring(
+                dampingRatio = 0.72f,
+                stiffness = 360f,
+              )
+            } else {
+              androidx.compose.animation.core.snap()
+            },
           label = "playPauseArtScale",
         )
-      val playPauseShadowDp by
-        androidx.compose.animation.core.animateDpAsState(
-          targetValue = if (isPlaying) 22.dp else 6.dp,
-          animationSpec =
-            androidx.compose.animation.core.spring(
-              dampingRatio = 0.82f,
-              stiffness = 340f,
-            ),
-          label = "playPauseShadow",
+      val currentArtworkUrlForTint =
+        if (isCurrentItem) {
+          currentMediaThumbnail?.takeIf { it.isNotBlank() }
+            ?: item.mediaMetadata.artworkUri?.toString()
+        } else {
+          null
+        }
+      val dominantShadowColor by
+        rememberDominantArtworkColor(
+          artworkUrl = currentArtworkUrlForTint,
+          fallbackColor = Color.Transparent,
+          enabled = isCurrentItem && !hidePlayerThumbnail,
         )
       val artShape =
         if (rotatingThumbnail) {
@@ -947,16 +957,23 @@ private fun ThumbnailItem(
         } else {
           RoundedCornerShape(dimensions.cornerRadius)
         }
+      val isDarkCanvas =
+        playerBackground != PlayerBackgroundStyle.DEFAULT ||
+          textBackgroundColor.luminance() > 0.5f
       Box(
         modifier =
           Modifier.size(dimensions.thumbnailSize)
             .graphicsLayer {
               scaleX = playPauseArtScale
               scaleY = playPauseArtScale
-              shadowElevation = playPauseShadowDp.toPx()
-              shape = artShape
-              clip = false
             }
+            .dynamicArtworkShadow(
+              tintColor = dominantShadowColor,
+              isPlaying = isPlaying || !isCurrentItem,
+              shape = artShape,
+              isMini = false,
+              isDarkSurface = isDarkCanvas,
+            )
             .graphicsLayer { rotationZ = rotation }
             .clip(artShape)
             .graphicsLayer { rotationZ = -rotation },
