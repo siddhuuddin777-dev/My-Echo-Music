@@ -435,13 +435,13 @@ fun Queue(
         val activeToggleBg =
           when {
             isNothing -> nothingTokens.textPrimary
-            isCyberpunk -> cyber.accent
+            isCyberpunk -> cyber.accentCyan
             else -> TextBackgroundColor.copy(alpha = 0.24f)
           }
         val activeToggleFg =
           when {
             isNothing -> nothingTokens.canvas
-            isCyberpunk -> cyber.surface0
+            isCyberpunk -> cyber.canvas
             else -> Color.White
           }
         val inactiveToggleFg =
