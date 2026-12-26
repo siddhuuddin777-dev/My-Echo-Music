@@ -38,11 +38,18 @@ import echo.music.iad1tya.ui.component.floatingtabbar.FloatingTabBarDefaults
 import echo.music.iad1tya.ui.component.floatingtabbar.FloatingTabBarScrollConnection
 import echo.music.iad1tya.ui.player.FloatingMiniPlayer
 import echo.music.iad1tya.ui.screens.Screens
+import echo.music.iad1tya.ui.theme.ColorOS17Tokens
 import echo.music.iad1tya.ui.theme.NothingRed
+import echo.music.iad1tya.ui.theme.clampAmbientGlowRgb
 import echo.music.iad1tya.ui.theme.cyberpunk
 import echo.music.iad1tya.ui.theme.isCyberpunkTheme
 import echo.music.iad1tya.ui.theme.isNothingTheme
+import echo.music.iad1tya.ui.theme.luminousGlassSurface
 import echo.music.iad1tya.ui.theme.nothing
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.toArgb
+import echo.music.iad1tya.LocalPlayerConnection
 
 /**
  * The iOS 26 style floating navigation bar, an alternative to [AppNavigationBar].
@@ -120,27 +127,47 @@ fun AppFloatingNavBar(
     if (isLightSurface) Color.Black.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.14f)
 
   val isPowerSaveMode = echo.music.iad1tya.ui.utils.LocalIsPowerSaveMode.current
+  val navPlayerConnection = LocalPlayerConnection.current
+  val navMediaMetadata = navPlayerConnection?.mediaMetadata?.collectAsState()?.value
+  val rawDockArtTint by
+    rememberDominantArtworkColor(
+      artworkUrl = navMediaMetadata?.thumbnailUrl,
+      fallbackColor = Color.Transparent,
+      enabled = showPlayerAccessory && !isNothing && !isCyberpunk,
+    )
+  val miniEdgeTint =
+    if (rawDockArtTint != Color.Transparent) {
+      Color(clampAmbientGlowRgb(rawDockArtTint.toArgb(), 0.36f))
+    } else {
+      Color.Transparent
+    }
 
+  val dockShape = ColorOS17Tokens.PillShape
   val tabBarContentModifier =
     when {
       isCyberpunk -> Modifier.border(1.dp, cyber.glowBorder, cyber.cardShape)
-      isNothing -> Modifier.border(1.dp, tokens.border, RoundedCornerShape(percent = 50))
+      isNothing -> Modifier.border(1.dp, tokens.border, dockShape)
       useGlass ->
         Modifier.liquidGlass(
             config = glassConfig,
-            shape = RoundedCornerShape(percent = 50),
+            shape = dockShape,
             applyHighlight = false,
           )
-          .rimLightBorder(shape = RoundedCornerShape(percent = 50))
+          .luminousGlassSurface(
+            shape = dockShape,
+            glassAlpha = ColorOS17Tokens.GLASS_ALPHA_SUBTLE,
+            clipContent = false,
+          )
       else ->
-        Modifier.rimLightBorder(
-          shape = RoundedCornerShape(percent = 50),
-          powerSaveFallbackColor = if (isPowerSaveMode) subtleGlassBorderColor.copy(alpha = 0.08f) else null,
+        Modifier.luminousGlassSurface(
+          shape = dockShape,
+          glassAlpha = ColorOS17Tokens.GLASS_ALPHA_CARD,
+          clipContent = false,
         )
     }
 
-  val inlineAccessoryShape = RoundedCornerShape(20.dp)
-  val expandedAccessoryShape = RoundedCornerShape(24.dp)
+  val inlineAccessoryShape = ColorOS17Tokens.PillShape
+  val expandedAccessoryShape = ColorOS17Tokens.CardShape
 
   val inlineAccessorySurfaceModifier =
     when {
@@ -152,8 +179,19 @@ fun AppFloatingNavBar(
             shape = inlineAccessoryShape,
             applyHighlight = false,
           )
-          .rimLightBorder(shape = inlineAccessoryShape)
-      else -> Modifier.rimLightBorder(shape = inlineAccessoryShape)
+          .luminousGlassSurface(
+            shape = inlineAccessoryShape,
+            glassAlpha = ColorOS17Tokens.GLASS_ALPHA_SUBTLE,
+            accentTint = miniEdgeTint,
+            clipContent = false,
+          )
+      else ->
+        Modifier.luminousGlassSurface(
+          shape = inlineAccessoryShape,
+          glassAlpha = ColorOS17Tokens.GLASS_ALPHA_CARD,
+          accentTint = miniEdgeTint,
+          clipContent = false,
+        )
     }
 
   val expandedAccessorySurfaceModifier =
@@ -166,8 +204,19 @@ fun AppFloatingNavBar(
             shape = expandedAccessoryShape,
             applyHighlight = false,
           )
-          .rimLightBorder(shape = expandedAccessoryShape)
-      else -> Modifier.rimLightBorder(shape = expandedAccessoryShape)
+          .luminousGlassSurface(
+            shape = expandedAccessoryShape,
+            glassAlpha = ColorOS17Tokens.GLASS_ALPHA_SUBTLE,
+            accentTint = miniEdgeTint,
+            clipContent = false,
+          )
+      else ->
+        Modifier.luminousGlassSurface(
+          shape = expandedAccessoryShape,
+          glassAlpha = ColorOS17Tokens.GLASS_ALPHA_CARD,
+          accentTint = miniEdgeTint,
+          clipContent = false,
+        )
     }
 
   val selectedTabKey =

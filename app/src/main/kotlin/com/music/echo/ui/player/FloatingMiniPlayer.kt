@@ -39,10 +39,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import echo.music.iad1tya.ui.theme.ColorOS17Tokens
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -171,6 +177,37 @@ fun FloatingMiniPlayer(
       label = "accessoryPressScale",
     )
 
+  val hairlineDominantColor by
+    rememberDominantArtworkColor(
+      artworkUrl = resolvedArtwork,
+      fallbackColor = ColorOS17Tokens.LuminousAccent,
+      enabled = !MaterialTheme.isNothingTheme,
+    )
+  var hairlinePolledProgress by remember(mediaMetadata?.id) { mutableFloatStateOf(0f) }
+  LaunchedEffect(progress, isPlaying, isAppInForeground, isPowerSaveMode, mediaMetadata?.id) {
+    if (progress != null) return@LaunchedEffect
+    val durInit = playerConnection.player.duration
+    val posInit = playerConnection.player.currentPosition
+    hairlinePolledProgress =
+      if (durInit > 0L) (posInit.toFloat() / durInit.toFloat()).coerceIn(0f, 1f) else 0f
+    if (!isPlaying || !isAppInForeground || isPowerSaveMode) return@LaunchedEffect
+    while (isActive) {
+      val dur = playerConnection.player.duration
+      val pos = playerConnection.player.currentPosition
+      hairlinePolledProgress =
+        if (dur > 0L) (pos.toFloat() / dur.toFloat()).coerceIn(0f, 1f) else 0f
+      delay(250L)
+    }
+  }
+  val hairlineProgress = (progress ?: hairlinePolledProgress).coerceIn(0f, 1f)
+  val hairlineColor =
+    if (isPowerSaveMode) {
+      effectiveContentColor.copy(alpha = 0.7f)
+    } else {
+      lerp(hairlineDominantColor, Color.White, 0.35f).copy(alpha = 0.85f)
+    }
+  val showHairline = !MaterialTheme.isNothingTheme && !isInline
+
   // Same structure as MiniPlayer: the drag detector sits on the outermost
   // container so the whole accessory is swipeable, and the entire content row
   // slides with the drag.
@@ -183,6 +220,30 @@ fun FloatingMiniPlayer(
         }
         .then(modifier)
         .clipToBounds()
+        .drawWithContent {
+          drawContent()
+          if (showHairline) {
+            val h = 2.dp.toPx()
+            val inset = 16.dp.toPx()
+            val trackW = (size.width - inset * 2f).coerceAtLeast(0f)
+            val y = size.height - h - 1.dp.toPx()
+            val corner = CornerRadius(h * 0.5f, h * 0.5f)
+            drawRoundRect(
+              color = effectiveContentColor.copy(alpha = 0.12f),
+              topLeft = Offset(inset, y),
+              size = Size(trackW, h),
+              cornerRadius = corner,
+            )
+            if (hairlineProgress > 0.002f) {
+              drawRoundRect(
+                color = hairlineColor,
+                topLeft = Offset(inset, y),
+                size = Size(trackW * hairlineProgress, h),
+                cornerRadius = corner,
+              )
+            }
+          }
+        }
         .then(
           if (swipeEnabled) {
             Modifier.pointerInput(Unit) {

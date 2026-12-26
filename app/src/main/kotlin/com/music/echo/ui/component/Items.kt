@@ -108,11 +108,13 @@ import echo.music.iad1tya.extensions.toMediaItem
 import echo.music.iad1tya.models.MediaMetadata
 import echo.music.iad1tya.playback.queues.LocalAlbumRadio
 import echo.music.iad1tya.ui.component.cyberpunkNeonBorder
+import echo.music.iad1tya.ui.theme.ColorOS17Tokens
 import echo.music.iad1tya.ui.theme.NothingRed
 import echo.music.iad1tya.ui.theme.NothingTextStyles
 import echo.music.iad1tya.ui.theme.cyberpunk
 import echo.music.iad1tya.ui.theme.isCyberpunkTheme
 import echo.music.iad1tya.ui.theme.isNothingTheme
+import echo.music.iad1tya.ui.theme.luminousGlassSurface
 import echo.music.iad1tya.ui.theme.nothing
 import echo.music.iad1tya.ui.utils.resize
 import echo.music.iad1tya.utils.joinByBullet
@@ -366,14 +368,30 @@ fun GridItem(
   forceCrop: Boolean = false,
 ) {
   val gridHeight = currentGridThumbnailHeight()
+  val isNothing = MaterialTheme.isNothingTheme
+  val isCyberpunk = MaterialTheme.isCyberpunkTheme
   Column(
     modifier =
       (if (fillMaxWidth) {
-          modifier.padding(12.dp).fillMaxWidth()
+          modifier.padding(6.dp).fillMaxWidth()
         } else {
-          modifier.padding(12.dp).width(gridHeight * thumbnailRatio)
+          modifier.padding(6.dp).width(gridHeight * thumbnailRatio)
         })
-        .pressDepth(pressedScale = 0.97f),
+        .pressDepth(
+          pressedScale = 0.97f,
+          shape = ColorOS17Tokens.CardShape,
+        )
+        .then(
+          if (!isNothing && !isCyberpunk) {
+            Modifier.luminousGlassSurface(
+              shape = ColorOS17Tokens.CardShape,
+              glassAlpha = ColorOS17Tokens.GLASS_ALPHA_SUBTLE,
+            )
+          } else {
+            Modifier
+          },
+        )
+        .padding(8.dp),
   ) {
     BoxWithConstraints(
       contentAlignment = Alignment.Center,
