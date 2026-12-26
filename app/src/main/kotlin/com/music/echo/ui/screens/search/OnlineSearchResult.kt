@@ -331,7 +331,7 @@ fun OnlineSearchResult(
       keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
       keyboardActions = KeyboardActions(onSearch = { onSearch(query.text) }),
       singleLine = true,
-      shape = if (isNothing) CircleShape else RoundedCornerShape(28.dp),
+      shape = if (isNothing) CircleShape else RoundedCornerShape(14.dp),
       colors =
         if (isNothing) {
           OutlinedTextFieldDefaults.colors(

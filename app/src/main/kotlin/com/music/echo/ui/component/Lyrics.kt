@@ -114,7 +114,6 @@ import echo.music.iad1tya.R
 import echo.music.iad1tya.api.KiloPreset
 import echo.music.iad1tya.constants.AiProviderKey
 import echo.music.iad1tya.constants.AutoTranslateKey
-import echo.music.iad1tya.constants.DarkModeKey
 import echo.music.iad1tya.constants.DeeplApiKey
 import echo.music.iad1tya.constants.DeeplFormalityKey
 import echo.music.iad1tya.constants.LyricsAnimationStyle
@@ -1032,28 +1031,7 @@ fun Lyrics(
                   val offset = currentSong?.song?.lyricsOffset ?: 0
                   playerConnection.seekTo((item.time - offset).coerceAtLeast(0))
                   scope.launch {
-                    lazyListState.scrollToItem(index = index)
-                    val itemInfo =
-                      lazyListState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
-                    if (itemInfo != null) {
-                      val viewportHeight =
-                        lazyListState.layoutInfo.viewportEndOffset -
-                          lazyListState.layoutInfo.viewportStartOffset
-                      val center =
-                        lazyListState.layoutInfo.viewportStartOffset + (viewportHeight / 2)
-                      val itemCenter = itemInfo.offset + itemInfo.size / 2
-                      val scrollOffset = itemCenter - center
-                      if (kotlin.math.abs(scrollOffset) > 10) {
-                        lazyListState.animateScrollBy(
-                          value = scrollOffset.toFloat(),
-                          animationSpec =
-                            spring(
-                              dampingRatio = Spring.DampingRatioNoBouncy,
-                              stiffness = Spring.StiffnessMediumLow,
-                            ),
-                        )
-                      }
-                    }
+                    performSmoothPageScroll(index)
                   }
                   lastPreviewTime = 0L
                 }
@@ -1845,10 +1823,5 @@ fun Lyrics(
     }
   }
 }
-
-private const val echomusic_AUTO_SCROLL_DURATION = 1500L
-private const val echomusic_INITIAL_SCROLL_DURATION = 1000L
-private const val echomusic_SEEK_DURATION = 800L
-private const val echomusic_FAST_SEEK_DURATION = 600L
 
 val LyricsPreviewTime = 2.seconds

@@ -518,7 +518,7 @@ private fun TopPlaylistHeader(
   ) {
     Spacer(Modifier.height(50.dp))
 
-    val coverShape = RoundedCornerShape(if (isNothing) 22.dp else 8.dp)
+    val coverShape = RoundedCornerShape(if (isNothing) 22.dp else 16.dp)
     Box(
       modifier = Modifier.fillMaxWidth().padding(horizontal = 48.dp),
       contentAlignment = Alignment.Center,
@@ -739,7 +739,7 @@ private fun TopPlaylistHeader(
 
       Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-          text = stringResource(R.string.about_album),
+          text = stringResource(R.string.about_playlist),
           style = MaterialTheme.typography.titleMedium,
           fontWeight = FontWeight.Bold,
           color = MaterialTheme.colorScheme.onSurface,

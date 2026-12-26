@@ -355,7 +355,10 @@ fun OnlinePlaylistScreen(
             }
           }
 
-          itemsIndexed(filteredSongs) { index, (_, songItem) ->
+          itemsIndexed(
+            items = filteredSongs,
+            key = { _, (origIdx, songItem) -> "${songItem.id}_$origIdx" },
+          ) { index, (_, songItem) ->
             val onCheckedChange: (Boolean) -> Unit = {
               if (it) {
                 selection.add(songItem.id)
@@ -687,7 +690,7 @@ private fun OnlinePlaylistHeader(
     ) {
       Spacer(Modifier.height(20.dp))
 
-      val coverShape = RoundedCornerShape(if (isNothing) 22.dp else 8.dp)
+      val coverShape = RoundedCornerShape(if (isNothing) 22.dp else 16.dp)
       Box(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 48.dp),
         contentAlignment = Alignment.Center,

@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import echo.music.iad1tya.LocalPlayerAwareWindowInsets
 import echo.music.iad1tya.R
@@ -182,13 +183,37 @@ fun LibraryScreen(navController: NavController) {
 
   val overviewHeaderContent =
     @Composable {
+      val libraryHaptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+      val isNothing = MaterialTheme.isNothingTheme
       Column(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
+        Text(
+          text =
+            if (isNothing) stringResource(R.string.filter_library).uppercase()
+            else stringResource(R.string.filter_library),
+          style =
+            if (isNothing) NothingTextStyles.screenTitle
+            else
+              MaterialTheme.typography.displaySmall.copy(
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.6).sp,
+              ),
+          color =
+            if (isNothing) MaterialTheme.nothing.textPrimary
+            else MaterialTheme.colorScheme.onBackground,
+          modifier =
+            Modifier.fillMaxWidth()
+              .padding(horizontal = 16.dp)
+              .padding(top = 12.dp, bottom = 6.dp),
+        )
         filterContent()
 
         LibrarySourceTabs(
           selectedTab = selectedSourceTab,
           indicatorFraction = pagerState.currentPage + pagerState.currentPageOffsetFraction,
           onSelectTab = { tab ->
+            libraryHaptic.performHapticFeedback(
+              androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick,
+            )
             selectedSourceTab = tab
             if (pagerState.currentPage != tab.ordinal) {
               coroutineScope.launch { pagerState.animateScrollToPage(tab.ordinal) }

@@ -203,7 +203,10 @@ fun FloatingTabBar(
   SharedTransitionLayout(modifier = modifier) {
     AnimatedContent(
       targetState = scrollConnection.isInline,
-      transitionSpec = { fadeIn() togetherWith fadeOut() },
+      transitionSpec = {
+        fadeIn(animationSpec = spring(dampingRatio = 0.85f, stiffness = 460f)) togetherWith
+          fadeOut(animationSpec = spring(dampingRatio = 0.88f, stiffness = 520f))
+      },
       contentAlignment = Alignment.BottomCenter,
     ) { isInline ->
       if (isInline) {

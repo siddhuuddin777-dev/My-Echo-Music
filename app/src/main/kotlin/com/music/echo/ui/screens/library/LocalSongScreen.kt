@@ -737,7 +737,6 @@ fun LocalSongScreen(
                       }
                     },
                   )
-                  .padding(horizontal = 16.dp)
                   .animateItem(),
             )
           }

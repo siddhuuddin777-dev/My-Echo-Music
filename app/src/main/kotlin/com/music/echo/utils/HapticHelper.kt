@@ -32,6 +32,10 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 
 enum class HapticType {
   CLICK,
+  CONFIRM,
+  TOGGLE_ON,
+  TOGGLE_OFF,
+  TAB_SWITCH,
   LONG_PRESS,
   SCROLL_EDGE,
   SLIDER_TICK,
@@ -63,7 +67,11 @@ class HapticHelper(
 
     val categoryEnabled =
       when (type) {
-        HapticType.CLICK -> clickEnabled
+        HapticType.CLICK,
+        HapticType.CONFIRM,
+        HapticType.TOGGLE_ON,
+        HapticType.TOGGLE_OFF,
+        HapticType.TAB_SWITCH -> clickEnabled
         HapticType.LONG_PRESS -> longPressEnabled
         HapticType.SCROLL_EDGE -> scrollEdgeEnabled
         HapticType.SLIDER_TICK -> sliderEnabled
@@ -74,8 +82,45 @@ class HapticHelper(
     val (durationMs, baseAmplitude, feedbackConstant) =
       when (type) {
         HapticType.CLICK -> Triple(12L, 110, HapticFeedbackConstants.KEYBOARD_TAP)
+        HapticType.CONFIRM ->
+          Triple(
+            16L,
+            155,
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM
+            else HapticFeedbackConstants.VIRTUAL_KEY,
+          )
+        HapticType.TOGGLE_ON ->
+          Triple(
+            15L,
+            165,
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+              HapticFeedbackConstants.TOGGLE_ON
+            else HapticFeedbackConstants.KEYBOARD_TAP,
+          )
+        HapticType.TOGGLE_OFF ->
+          Triple(
+            10L,
+            95,
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+              HapticFeedbackConstants.TOGGLE_OFF
+            else HapticFeedbackConstants.CLOCK_TICK,
+          )
+        HapticType.TAB_SWITCH ->
+          Triple(
+            9L,
+            90,
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+              HapticFeedbackConstants.SEGMENT_TICK
+            else HapticFeedbackConstants.CLOCK_TICK,
+          )
         HapticType.LONG_PRESS -> Triple(35L, 200, HapticFeedbackConstants.LONG_PRESS)
-        HapticType.SCROLL_EDGE -> Triple(18L, 140, HapticFeedbackConstants.CONFIRM)
+        HapticType.SCROLL_EDGE ->
+          Triple(
+            18L,
+            140,
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM
+            else HapticFeedbackConstants.KEYBOARD_TAP,
+          )
         HapticType.SLIDER_TICK -> Triple(8L, 80, HapticFeedbackConstants.CLOCK_TICK)
       }
 

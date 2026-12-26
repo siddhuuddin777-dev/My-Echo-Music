@@ -241,6 +241,7 @@ fun MiniPlayer(
         else -> MaterialTheme.colorScheme.surfaceContainerHigh
       }
 
+    val miniPlayerSquircle = RoundedCornerShape(24.dp)
     val tabBarContentModifier =
       when {
         isCyberpunk ->
@@ -248,15 +249,15 @@ fun MiniPlayer(
             .background(bgTint)
             .border(1.dp, cyber.glowBorder, cyber.cardShape)
         isNothing ->
-          Modifier.clip(RoundedCornerShape(percent = 50))
+          Modifier.clip(miniPlayerSquircle)
             .background(bgTint)
-            .border(1.dp, tokens.border, RoundedCornerShape(percent = 50))
+            .border(1.dp, tokens.border, miniPlayerSquircle)
         useGlass ->
           Modifier.liquidGlass(
             config = glassConfig,
-            shape = RoundedCornerShape(percent = 50),
+            shape = miniPlayerSquircle,
           )
-        else -> Modifier.clip(RoundedCornerShape(percent = 50)).background(bgTint)
+        else -> Modifier.clip(miniPlayerSquircle).background(bgTint)
       }
 
     Box(
@@ -1481,17 +1482,23 @@ private fun MiniPlayerControls(
       else -> isPlaying
     }
   val isMuted by playerConnection.isMuted.collectAsState()
+  val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
   val wavyPlayPause by
     echo.music.iad1tya.utils.rememberPreference(
       echo.music.iad1tya.constants.WavyPlayPauseKey,
-      defaultValue = true,
+      defaultValue = false,
     )
   Row(verticalAlignment = Alignment.CenterVertically) {
     IconButton(
       enabled = canSkipPrevious && !isListenTogetherGuest,
       onClick =
         if (isListenTogetherGuest) ({})
-        else ({ playerConnection.player.seekToPreviousMediaItem() }),
+        else ({
+          haptic.performHapticFeedback(
+            androidx.compose.ui.hapticfeedback.HapticFeedbackType.VirtualKey,
+          )
+          playerConnection.player.seekToPreviousMediaItem()
+        }),
       modifier = Modifier.size(32.dp),
     ) {
       Icon(
@@ -1544,6 +1551,9 @@ private fun MiniPlayerControls(
       contentAlignment = Alignment.Center,
       modifier =
         Modifier.size(48.dp).clip(CircleShape).clickable {
+          haptic.performHapticFeedback(
+            androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm,
+          )
           if (isListenTogetherGuest) {
             playerConnection.toggleMute()
             return@clickable
@@ -1592,7 +1602,14 @@ private fun MiniPlayerControls(
 
     IconButton(
       enabled = canSkipNext && !isListenTogetherGuest,
-      onClick = if (isListenTogetherGuest) ({}) else ({ playerConnection.player.seekToNext() }),
+      onClick =
+        if (isListenTogetherGuest) ({})
+        else ({
+          haptic.performHapticFeedback(
+            androidx.compose.ui.hapticfeedback.HapticFeedbackType.VirtualKey,
+          )
+          playerConnection.player.seekToNext()
+        }),
       modifier = Modifier.size(32.dp),
     ) {
       Icon(

@@ -586,7 +586,7 @@ private fun SpotifyPlaylistHeader(
 
       val isNothing = MaterialTheme.isNothingTheme
       val nothingTokens = MaterialTheme.nothing
-      val coverShape = RoundedCornerShape(if (isNothing) 22.dp else 8.dp)
+      val coverShape = RoundedCornerShape(if (isNothing) 22.dp else 16.dp)
       // Hero Artwork
       Box(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 48.dp),

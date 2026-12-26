@@ -85,13 +85,14 @@ fun <E> ChipsRow(
         .horizontalScroll(rememberScrollState())
         .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal)),
   ) {
-    Spacer(Modifier.width(12.dp))
+    Spacer(Modifier.width(16.dp))
 
     if (leading != null) {
       leading()
       Spacer(Modifier.width(8.dp))
     }
 
+    val chipHaptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     chips.forEach { (value, label) ->
       val isSelected = currentValue == value
 
@@ -140,12 +141,17 @@ fun <E> ChipsRow(
             else ->
               FilterChipDefaults.filterChipColors(
                 containerColor = containerColor,
-                selectedContainerColor = MaterialTheme.colorScheme.onSurface,
-                selectedLabelColor = MaterialTheme.colorScheme.surface,
-                selectedLeadingIconColor = MaterialTheme.colorScheme.surface,
+                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                selectedLabelColor = Color.White,
+                selectedLeadingIconColor = Color.White,
               )
           },
-        onClick = { onValueUpdate(value) },
+        onClick = {
+          chipHaptic.performHapticFeedback(
+            androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick,
+          )
+          onValueUpdate(value)
+        },
         leadingIcon =
           if (isSelected) {
             when {

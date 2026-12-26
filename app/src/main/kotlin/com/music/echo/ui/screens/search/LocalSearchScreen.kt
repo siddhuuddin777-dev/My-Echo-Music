@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -184,11 +184,12 @@ fun LocalSearchScreen(
         }
       }
 
-      items(
-        items = items.distinctBy { it.id },
-        key = { it.id },
-        contentType = { CONTENT_TYPE_LIST },
-      ) { item ->
+      val distinctItems = items.distinctBy { it.id }
+      itemsIndexed(
+        items = distinctItems,
+        key = { _, item -> item.id },
+        contentType = { _, _ -> CONTENT_TYPE_LIST },
+      ) { index, item ->
         when (item) {
           is Song ->
             SongListItem(
@@ -196,7 +197,7 @@ fun LocalSearchScreen(
               showInLibraryIcon = true,
               isActive = item.id == mediaMetadata?.id,
               isPlaying = isPlaying,
-              shape = listItemShape(items.indexOfFirst { it.id == item.id }, items.size),
+              shape = listItemShape(index, distinctItems.size),
               trailingContent = {
                 IconButton(
                   onClick = {

@@ -162,6 +162,7 @@ inline fun ListItem(
     when {
       isCyberpunk && shape == RectangleShape -> cyber.cardShape
       isNothing && shape == RectangleShape -> RoundedCornerShape(14.dp)
+      shape == RectangleShape -> RoundedCornerShape(12.dp)
       else -> shape
     }
   Row(
@@ -190,9 +191,9 @@ inline fun ListItem(
                 }
               else ->
                 when {
-                  isActive -> MaterialTheme.colorScheme.secondaryContainer
+                  isActive -> MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
                   isSelected == true && drawHighlight ->
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
                   else -> color
                 }
             },
@@ -212,7 +213,7 @@ inline fun ListItem(
         .height(ListItemHeight),
   ) {
     Box(
-      modifier = Modifier.padding(start = 12.dp, top = 6.dp, end = 6.dp, bottom = 6.dp),
+      modifier = Modifier.padding(start = 4.dp, top = 6.dp, end = 6.dp, bottom = 6.dp),
       contentAlignment = Alignment.Center,
     ) {
       thumbnailContent()
@@ -238,14 +239,19 @@ inline fun ListItem(
         }
       }
     }
-    Column(modifier = Modifier.weight(1f).padding(horizontal = 6.dp)) {
+    Column(modifier = Modifier.weight(1f).padding(start = 6.dp, end = 8.dp)) {
       Text(
         text = title,
         style =
           if (isNothing) NothingTextStyles.trackTitle.copy(fontSize = 15.sp)
-          else MaterialTheme.typography.bodyMedium,
-        color = if (isNothing) nothingTokens.textPrimary else LocalContentColor.current,
-        fontWeight = FontWeight.Bold,
+          else MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, letterSpacing = (-0.2).sp),
+        color =
+          when {
+            isNothing -> nothingTokens.textPrimary
+            isActive -> MaterialTheme.colorScheme.primary
+            else -> LocalContentColor.current
+          },
+        fontWeight = FontWeight.SemiBold,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
       )
@@ -594,7 +600,7 @@ fun ArtistListItem(
       Icon(
         painter = painterResource(R.drawable.favorite),
         contentDescription = null,
-        tint = MaterialTheme.colorScheme.error,
+        tint = MaterialTheme.colorScheme.primary,
         modifier = Modifier.size(18.dp).padding(end = 2.dp),
       )
     }
@@ -615,7 +621,8 @@ fun ArtistListItem(
             .networkCachePolicy(coil3.request.CachePolicy.ENABLED)
             .build(),
         contentDescription = null,
-        modifier = Modifier.size(ListThumbnailSize).clip(RoundedCornerShape(ThumbnailCornerRadius)),
+        contentScale = ContentScale.Crop,
+        modifier = Modifier.size(ListThumbnailSize).clip(CircleShape),
       )
     },
     trailingContent = trailingContent,
@@ -651,7 +658,7 @@ fun ArtistGridItem(
             .build(),
         contentDescription = null,
         contentScale = ContentScale.Crop,
-        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(ThumbnailCornerRadius)),
+        modifier = Modifier.fillMaxSize().clip(CircleShape),
       )
     },
     fillMaxWidth = fillMaxWidth,
@@ -1838,7 +1845,7 @@ object Icon {
     Icon(
       painter = painterResource(R.drawable.favorite),
       contentDescription = null,
-      tint = if (MaterialTheme.isNothingTheme) NothingRed else MaterialTheme.colorScheme.error,
+      tint = if (MaterialTheme.isNothingTheme) NothingRed else MaterialTheme.colorScheme.primary,
       modifier = Modifier.size(18.dp).padding(end = 2.dp),
     )
   }

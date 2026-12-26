@@ -25,7 +25,6 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -108,9 +107,8 @@ fun PlayerSyncedLyricsView(
     currentPosition = positionProvider()
     if (!isPlaying || !isAppInForeground) return@LaunchedEffect
     while (isActive) {
-      withFrameMillis {
-        currentPosition = positionProvider()
-      }
+      currentPosition = positionProvider()
+      kotlinx.coroutines.delay(120L)
     }
   }
 

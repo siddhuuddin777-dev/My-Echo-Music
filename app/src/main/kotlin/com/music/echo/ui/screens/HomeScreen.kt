@@ -134,7 +134,6 @@ import echo.music.iad1tya.playback.queues.YouTubeQueue
 import echo.music.iad1tya.ui.component.AlbumGridItem
 import echo.music.iad1tya.ui.component.ArtistGridItem
 import echo.music.iad1tya.ui.component.ChipsRow
-import echo.music.iad1tya.ui.component.HomeShortcutTile
 import echo.music.iad1tya.ui.component.LocalBottomSheetPageState
 import echo.music.iad1tya.ui.component.LocalMenuState
 import echo.music.iad1tya.ui.component.NavigationTitle
@@ -181,7 +180,6 @@ private fun NavController.navigateToPlaylistItem(playlist: PlaylistItem) {
   }
 }
 
-private const val HomeShortcutCount = 8
 private const val HomeSimilarSectionLimit = 2
 /** Songs from which a section of songs shows as a list rather than covers. */
 private const val HomeSongListMinSongs = 4
@@ -190,8 +188,6 @@ private const val HomeSongListMinSongs = 4
 private const val HomeLeadingYouTubeSections = 3
 
 sealed class HomeSection(val id: String, val baseWeight: Int) {
-  data object Shortcuts : HomeSection("shortcuts", 100)
-
   data object HeroCarousel : HomeSection("hero_carousel", 90)
 
   data object MadeForYou : HomeSection("made_for_you", 80)
@@ -784,7 +780,6 @@ fun HomeScreen(
       list.sortedByDescending { section ->
         when (section) {
           HomeSection.HeroCarousel -> 20000
-          HomeSection.Shortcuts -> 19000
           is HomeSection.HomePageSection ->
             if (section.index < HomeLeadingYouTubeSections) 10000 - section.index
             else -section.index
@@ -846,9 +841,30 @@ fun HomeScreen(
         modifier = Modifier.hapticScrollEdge(lazylistState),
         contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
       ) {
-        // No greeting header: Home opens on its filters, as YouTube Music does, with "Surprise me"
-        // as the first of them.
+        item(key = "home_title") {
+          val isNothing = MaterialTheme.isNothingTheme
+          Text(
+            text =
+              if (isNothing) stringResource(R.string.home).uppercase()
+              else stringResource(R.string.home),
+            style =
+              if (isNothing) NothingTextStyles.screenTitle
+              else
+                MaterialTheme.typography.displaySmall.copy(
+                  fontWeight = FontWeight.Bold,
+                  letterSpacing = (-0.6).sp,
+                ),
+            color =
+              if (isNothing) MaterialTheme.nothing.textPrimary
+              else MaterialTheme.colorScheme.onBackground,
+            modifier =
+              Modifier.fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(top = 12.dp, bottom = 6.dp),
+          )
+        }
         item(key = "home_chips") {
+          val homeHaptic = androidx.compose.ui.platform.LocalHapticFeedback.current
           ChipsRow(
             chips =
               homePage
@@ -870,13 +886,18 @@ fun HomeScreen(
                     .clip(CircleShape)
                     .background(
                       if (isNothing) tokens.surface1
-                      else MaterialTheme.colorScheme.surfaceContainer,
+                      else MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
                     )
                     .then(
                       if (isNothing) Modifier.border(1.dp, tokens.border, CircleShape)
                       else Modifier,
                     )
-                    .clickable(enabled = !isRandomizing, onClick = surpriseMe),
+                    .clickable(enabled = !isRandomizing) {
+                      homeHaptic.performHapticFeedback(
+                        androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick,
+                      )
+                      surpriseMe()
+                    },
               ) {
                 if (isRandomizing) {
                   CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
@@ -885,7 +906,7 @@ fun HomeScreen(
                     painter = painterResource(R.drawable.shuffle),
                     contentDescription = stringResource(R.string.home_surprise_me),
                     tint =
-                      if (isNothing) tokens.textPrimary else MaterialTheme.colorScheme.onSurface,
+                      if (isNothing) tokens.textPrimary else MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(18.dp),
                   )
                 }
@@ -927,47 +948,6 @@ fun HomeScreen(
 
         homeSections.forEach { section ->
           when (section) {
-            HomeSection.Shortcuts -> {
-              item(key = "shortcuts") {
-                val columns = if (maxWidth >= 600.dp) 4 else 2
-                Column(
-                  verticalArrangement = Arrangement.spacedBy(8.dp),
-                  modifier =
-                    Modifier.fillMaxWidth()
-                      .windowInsetsPadding(
-                        WindowInsets.systemBars.only(WindowInsetsSides.Horizontal),
-                      )
-                      .padding(horizontal = 12.dp, vertical = 8.dp)
-                      .animateItem(),
-                ) {
-                  speedDialItems.take(HomeShortcutCount).chunked(columns).forEach { rowItems ->
-                    Row(
-                      horizontalArrangement = Arrangement.spacedBy(8.dp),
-                      modifier = Modifier.fillMaxWidth(),
-                    ) {
-                      rowItems.forEach { item ->
-                        val isPinned by
-                          database.speedDialDao.isPinned(item.id).collectAsState(initial = false)
-                        HomeShortcutTile(
-                          item = item,
-                          isPinned = isPinned,
-                          isActive = item.id in listOf(mediaMetadata?.album?.id, mediaMetadata?.id),
-                          isPlaying = isPlaying,
-                          modifier =
-                            Modifier.weight(1f)
-                              .clip(RoundedCornerShape(8.dp))
-                              .combinedClickable(
-                                onClick = { openYtItem(item) },
-                                onLongClick = { showYtItemMenu(item) },
-                              ),
-                        )
-                      }
-                      repeat(columns - rowItems.size) { Spacer(modifier = Modifier.weight(1f)) }
-                    }
-                  }
-                }
-              }
-            }
             HomeSection.MadeForYou -> {
               val discoverItems =
                 dailyDiscover.orEmpty().map { it.recommendation }.distinctBy { it.id }

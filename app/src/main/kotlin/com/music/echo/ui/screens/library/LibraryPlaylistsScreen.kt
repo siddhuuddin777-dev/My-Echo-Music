@@ -261,7 +261,7 @@ fun LibraryPlaylistsScreen(
                 AutoPlaylistButton(
                   title = stringResource(R.string.liked),
                   icon = R.drawable.favorite,
-                  iconTint = if (MaterialTheme.isNothingTheme) NothingRed else Color(0xFFE57373),
+                  iconTint = if (MaterialTheme.isNothingTheme) NothingRed else MaterialTheme.colorScheme.primary,
                   onClick = { navController.navigate("auto_playlist/liked") },
                   modifier = itemModifier,
                 )
@@ -399,7 +399,7 @@ fun LibraryPlaylistsScreen(
                 AutoPlaylistButton(
                   title = stringResource(R.string.liked),
                   icon = R.drawable.favorite,
-                  iconTint = if (MaterialTheme.isNothingTheme) NothingRed else Color(0xFFE57373),
+                  iconTint = if (MaterialTheme.isNothingTheme) NothingRed else MaterialTheme.colorScheme.primary,
                   onClick = { navController.navigate("auto_playlist/liked") },
                   modifier = itemModifier,
                 )

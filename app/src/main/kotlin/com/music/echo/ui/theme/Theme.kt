@@ -1,12 +1,9 @@
 package echo.music.iad1tya.ui.theme
 
 import android.graphics.Bitmap
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -14,9 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.palette.graphics.Palette
@@ -30,6 +25,86 @@ import echo.music.iad1tya.utils.rememberPreference
 
 val DefaultThemeColor = Color(0xFFFA2D48)
 
+fun resolveAppFontFamily(selectedFontValue: String, customFontPathValue: String): FontFamily {
+  return when (AppFont.fromValue(selectedFontValue)) {
+    AppFont.SYSTEM -> FontFamily.Default
+    AppFont.GOOGLE_SANS -> GoogleSansFontFamily
+    AppFont.SANS_FLEX -> SansFlexFontFamily
+    AppFont.OUTFIT -> OutfitFontFamily
+    AppFont.PLUS_JAKARTA_SANS -> PlusJakartaSansFontFamily
+    AppFont.CUSTOM -> {
+      try {
+        if (customFontPathValue.isNotEmpty() && java.io.File(customFontPathValue).exists()) {
+          val typeface = android.graphics.Typeface.createFromFile(customFontPathValue)
+          FontFamily(androidx.compose.ui.text.font.Typeface(typeface))
+        } else {
+          FontFamily.Default
+        }
+      } catch (_: Exception) {
+        FontFamily.Default
+      }
+    }
+  }
+}
+
+private fun appleMusicDarkColorScheme(): ColorScheme =
+  androidx.compose.material3.darkColorScheme(
+    primary = DefaultThemeColor,
+    onPrimary = Color.White,
+    primaryContainer = DefaultThemeColor.copy(alpha = 0.22f),
+    onPrimaryContainer = Color.White,
+    secondary = Color(0xFFE5E5EA),
+    onSecondary = Color(0xFF111111),
+    secondaryContainer = Color(0xFF2C2C2E),
+    onSecondaryContainer = Color.White,
+    tertiary = DefaultThemeColor,
+    onTertiary = Color.White,
+    background = Color.Black,
+    onBackground = Color.White,
+    surface = Color.Black,
+    onSurface = Color.White,
+    surfaceVariant = Color(0xFF1C1C1E),
+    onSurfaceVariant = Color(0xFFAEAEB2),
+    surfaceContainerLowest = Color.Black,
+    surfaceContainerLow = Color(0xFF0E0E10),
+    surfaceContainer = Color(0xFF161618),
+    surfaceContainerHigh = Color(0xFF1C1C1E),
+    surfaceContainerHighest = Color(0xFF2C2C2E),
+    outline = Color(0xFF48484A),
+    outlineVariant = Color(0xFF2C2C2E),
+    error = DefaultThemeColor,
+    onError = Color.White,
+  )
+
+private fun appleMusicLightColorScheme(): ColorScheme =
+  androidx.compose.material3.lightColorScheme(
+    primary = DefaultThemeColor,
+    onPrimary = Color.White,
+    primaryContainer = DefaultThemeColor.copy(alpha = 0.14f),
+    onPrimaryContainer = Color(0xFFB81D32),
+    secondary = Color(0xFF1C1C1E),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFE5E5EA),
+    onSecondaryContainer = Color(0xFF111111),
+    tertiary = DefaultThemeColor,
+    onTertiary = Color.White,
+    background = Color.White,
+    onBackground = Color(0xFF111111),
+    surface = Color.White,
+    onSurface = Color(0xFF111111),
+    surfaceVariant = Color(0xFFF2F2F7),
+    onSurfaceVariant = Color(0xFF636366),
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFF7F7FA),
+    surfaceContainer = Color(0xFFF2F2F7),
+    surfaceContainerHigh = Color(0xFFEBEBF0),
+    surfaceContainerHighest = Color(0xFFE5E5EA),
+    outline = Color(0xFFC7C7CC),
+    outlineVariant = Color(0xFFE5E5EA),
+    error = DefaultThemeColor,
+    onError = Color.White,
+  )
+
 @Composable
 fun echomusicTheme(
   darkTheme: Boolean = isSystemInDarkTheme(),
@@ -40,38 +115,13 @@ fun echomusicTheme(
   themeColor: Color = DefaultThemeColor,
   content: @Composable () -> Unit,
 ) {
-  val context = LocalContext.current
   val selectedFontValue by rememberPreference(SelectedFontKey, AppFont.SYSTEM.value)
   val customFontPathValue by rememberPreference(echo.music.iad1tya.constants.CustomFontPathKey, "")
 
   val brandFont =
     remember(selectedFontValue, customFontPathValue) {
-      when (AppFont.fromValue(selectedFontValue)) {
-        AppFont.SYSTEM -> FontFamily.Default
-        AppFont.GOOGLE_SANS -> GoogleSansFontFamily
-        AppFont.SANS_FLEX -> SansFlexFontFamily
-        AppFont.OUTFIT -> OutfitFontFamily
-        AppFont.PLUS_JAKARTA_SANS -> PlusJakartaSansFontFamily
-        AppFont.CUSTOM -> {
-          try {
-            if (customFontPathValue.isNotEmpty() && java.io.File(customFontPathValue).exists()) {
-              val typeface = android.graphics.Typeface.createFromFile(customFontPathValue)
-              FontFamily(androidx.compose.ui.text.font.Typeface(typeface))
-            } else {
-              FontFamily.Default
-            }
-          } catch (e: Exception) {
-            FontFamily.Default
-          }
-        }
-      }
+      resolveAppFontFamily(selectedFontValue, customFontPathValue)
     }
-
-  val useSystemDynamicColor =
-    !isNothingTheme &&
-      !isCyberpunkTheme &&
-      !isMonochrome &&
-      (themeColor == DefaultThemeColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
 
   val baseColorScheme =
     if (isCyberpunkTheme) {
@@ -87,8 +137,10 @@ fun echomusicTheme(
           style = PaletteStyle.Monochrome,
         )
       remember(dynamicMono) { dynamicMono.toGrayscaleColorScheme() }
-    } else if (useSystemDynamicColor) {
-      if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    } else if (themeColor == DefaultThemeColor) {
+      remember(darkTheme) {
+        if (darkTheme) appleMusicDarkColorScheme() else appleMusicLightColorScheme()
+      }
     } else {
       rememberDynamicColorScheme(
         seedColor = themeColor,
@@ -170,21 +222,6 @@ fun Bitmap.extractThemeColor(): Color {
     }
   val rankedColors = Score.score(colorsToPopulation)
   return Color(rankedColors.first())
-}
-
-fun Bitmap.extractGradientColors(): List<Color> {
-  val extractedColors =
-    Palette.from(this).maximumColorCount(64).generate().swatches.associate {
-      it.rgb to it.population
-    }
-
-  val orderedColors =
-    Score.score(extractedColors, 2, 0xff4285f4.toInt(), true).sortedByDescending {
-      Color(it).luminance()
-    }
-
-  return if (orderedColors.size >= 2) listOf(Color(orderedColors[0]), Color(orderedColors[1]))
-  else listOf(Color(0xFF595959), Color(0xFF0D0D0D))
 }
 
 fun ColorScheme.pureBlack(apply: Boolean) =

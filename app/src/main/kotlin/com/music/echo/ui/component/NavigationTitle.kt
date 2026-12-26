@@ -27,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import echo.music.iad1tya.R
 import echo.music.iad1tya.ui.theme.CyberpunkTextStyles
 import echo.music.iad1tya.ui.theme.NothingTextStyles
@@ -56,7 +57,7 @@ fun NavigationTitle(
         .fillMaxWidth()
         .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
         .clickable(enabled = onClick != null) { onClick?.invoke() }
-        .padding(horizontal = if (isNothing || isCyberpunk) 16.dp else 12.dp, vertical = 12.dp),
+        .padding(horizontal = 16.dp, vertical = 12.dp),
   ) {
     thumbnail?.invoke()
 
@@ -118,7 +119,7 @@ fun NavigationTitle(
       } else {
         Text(
           text = title,
-          style = MaterialTheme.typography.titleLarge,
+          style = MaterialTheme.typography.titleLarge.copy(letterSpacing = (-0.4).sp),
           fontWeight = FontWeight.Bold,
           color = MaterialTheme.colorScheme.onSurface,
           overflow = TextOverflow.Ellipsis,
@@ -127,7 +128,6 @@ fun NavigationTitle(
       }
     }
 
-    // A round play button instead of a "Play all" pill on every section: the titles stay light.
     onPlayAllClick?.let { playAllClick ->
       if (isNothing) {
         Surface(
@@ -153,15 +153,15 @@ fun NavigationTitle(
           onClick = playAllClick,
           colors =
             androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(
-              containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-              contentColor = MaterialTheme.colorScheme.onSurface,
+              containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+              contentColor = MaterialTheme.colorScheme.primary,
             ),
-          modifier = Modifier.size(36.dp),
+          modifier = Modifier.size(34.dp),
         ) {
           Icon(
             painter = painterResource(R.drawable.play),
             contentDescription = stringResource(R.string.play_all),
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(18.dp),
           )
         }
       }

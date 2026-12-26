@@ -299,7 +299,6 @@ fun CachePlaylistScreen(
             },
             modifier =
               Modifier.fillMaxWidth()
-                .animateItem()
                 .combinedClickable(
                   onClick = {
                     if (inSelectMode) {
@@ -462,7 +461,7 @@ private fun CachePlaylistHeader(
 
   val isNothing = MaterialTheme.isNothingTheme
   val nothingTokens = MaterialTheme.nothing
-  val coverShape = RoundedCornerShape(if (isNothing) 22.dp else 8.dp)
+  val coverShape = RoundedCornerShape(if (isNothing) 22.dp else 16.dp)
   Column(
     modifier = modifier.fillMaxWidth().padding(top = 16.dp, bottom = 24.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
@@ -670,7 +669,7 @@ private fun CachePlaylistHeader(
 
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
       Text(
-        text = stringResource(R.string.about_album),
+        text = stringResource(R.string.about_playlist),
         style = MaterialTheme.typography.titleMedium,
         fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onSurface,

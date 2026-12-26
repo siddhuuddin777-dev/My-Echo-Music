@@ -18,7 +18,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
@@ -118,7 +117,6 @@ import androidx.core.util.Consumer
 import androidx.core.view.WindowCompat
 import androidx.datastore.preferences.core.edit
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.coroutineScope
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -797,29 +795,26 @@ class MainActivity : ComponentActivity() {
     ) {
       val hapticHelper = rememberHapticHelper()
 
-      // Startup dialogs (instant launch, no intro overlay to wait for).
-      run {
-        if (showUpdateDialog) {
-          echo.music.iad1tya.echomusic.component.UpdateAvailableDialog(
-            version = availableUpdateVersion,
-            changelog = availableUpdateChangelog,
-            description = availableUpdateDescription,
-            onDismiss = { showUpdateDialog = false },
+      if (showUpdateDialog) {
+        echo.music.iad1tya.echomusic.component.UpdateAvailableDialog(
+          version = availableUpdateVersion,
+          changelog = availableUpdateChangelog,
+          description = availableUpdateDescription,
+          onDismiss = { showUpdateDialog = false },
+        )
+      } else {
+        whatsNewInfo?.let { info ->
+          echo.music.iad1tya.echomusic.updater.WhatsNewDialog(
+            version = BuildConfig.VERSION_NAME,
+            info = info,
+            onDismiss = {
+              echo.music.iad1tya.echomusic.updater.saveLastSeenChangelogVersion(
+                context,
+                BuildConfig.VERSION_NAME,
+              )
+              whatsNewInfo = null
+            },
           )
-        } else {
-          whatsNewInfo?.let { info ->
-            echo.music.iad1tya.echomusic.updater.WhatsNewDialog(
-              version = BuildConfig.VERSION_NAME,
-              info = info,
-              onDismiss = {
-                echo.music.iad1tya.echomusic.updater.saveLastSeenChangelogVersion(
-                  context,
-                  BuildConfig.VERSION_NAME,
-                )
-                whatsNewInfo = null
-              },
-            )
-          }
         }
       }
       val nothingTokens = MaterialTheme.nothing
@@ -1358,8 +1353,15 @@ class MainActivity : ComponentActivity() {
                 when (hapticFeedbackType) {
                   androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress ->
                     hapticHelper.performHaptic(HapticType.LONG_PRESS)
+                  androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm ->
+                    hapticHelper.performHaptic(HapticType.CONFIRM)
+                  androidx.compose.ui.hapticfeedback.HapticFeedbackType.ToggleOn ->
+                    hapticHelper.performHaptic(HapticType.TOGGLE_ON)
+                  androidx.compose.ui.hapticfeedback.HapticFeedbackType.ToggleOff ->
+                    hapticHelper.performHaptic(HapticType.TOGGLE_OFF)
+                  androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick ->
+                    hapticHelper.performHaptic(HapticType.TAB_SWITCH)
                   androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove,
-                  androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick,
                   androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentFrequentTick ->
                     hapticHelper.performHaptic(HapticType.SLIDER_TICK)
                   else -> hapticHelper.performHaptic(HapticType.CLICK)

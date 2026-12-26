@@ -1061,7 +1061,7 @@ fun LocalPlaylistHeader(
       modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp),
       contentAlignment = Alignment.Center,
     ) {
-      val coverShape = RoundedCornerShape(if (isNothing) 20.dp else 8.dp)
+      val coverShape = RoundedCornerShape(if (isNothing) 20.dp else 16.dp)
       Box(
         modifier =
           Modifier.then(
@@ -1239,7 +1239,7 @@ fun LocalPlaylistHeader(
       text = if (isNothing) playlist.playlist.name.uppercase() else playlist.playlist.name,
       style =
         if (isNothing) NothingTextStyles.screenTitle.copy(fontSize = 24.sp)
-        else MaterialTheme.typography.headlineSmall,
+        else MaterialTheme.typography.headlineMedium,
       color = if (isNothing) nothingTokens.textPrimary else MaterialTheme.colorScheme.onSurface,
       fontWeight = FontWeight.Bold,
       textAlign = TextAlign.Center,

@@ -5,7 +5,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
@@ -33,12 +32,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
@@ -58,6 +59,7 @@ fun BottomSheet(
   content: @Composable BoxScope.() -> Unit,
 ) {
   val density = LocalDensity.current
+  val haptic = LocalHapticFeedback.current
 
   Box(
     modifier =
@@ -82,30 +84,42 @@ fun BottomSheet(
           val velocityTracker = VelocityTracker()
 
           detectVerticalDragGestures(
+            onDragStart = {
+              haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            },
             onVerticalDrag = { change, dragAmount ->
               velocityTracker.addPointerInputChange(change)
               state.dispatchRawDelta(dragAmount)
             },
             onDragCancel = {
               velocityTracker.resetTracking()
-              state.snapTo(state.collapsedBound)
+              state.collapseSoft()
             },
             onDragEnd = {
               val velocity = -velocityTracker.calculateVelocity().y
               velocityTracker.resetTracking()
+              val wasExpanded = state.isExpanded
               state.performFling(velocity, onDismiss)
+              if (velocity > 250 || (!wasExpanded && state.progress > 0.5f)) {
+                haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+              } else if (velocity < -250 || (wasExpanded && state.progress < 0.5f)) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+              }
             },
           )
         }
         .graphicsLayer {
           val p = state.progress.coerceIn(0f, 1f)
-          val cornerRadius = (26.dp.toPx() * (1f - p)).coerceAtLeast(0f)
+          val cornerRadius = (28.dp.toPx() * (1f - p)).coerceAtLeast(0f)
           shape = RoundedCornerShape(topStart = cornerRadius, topEnd = cornerRadius)
           clip = true
         },
   ) {
     if (!state.isCollapsed && !state.isDismissed) {
-      BackHandler(onBack = state::collapseSoft)
+      BackHandler {
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        state.collapseSoft()
+      }
     }
 
     if (!state.isCollapsed) {
@@ -117,7 +131,7 @@ fun BottomSheet(
             val scale = 0.94f + 0.06f * eased
             scaleX = scale
             scaleY = scale
-            alpha = ((p - 0.08f) * 2.6f).coerceIn(0f, 1f)
+            alpha = ((p - 0.04f) * 2.2f).coerceIn(0f, 1f)
           },
         content = content,
       )
@@ -126,11 +140,16 @@ fun BottomSheet(
     if (!state.isExpanded && (onDismiss == null || !state.isDismissed)) {
       Box(
         modifier =
-          Modifier.graphicsLayer { alpha = 1f - (state.progress * 4).coerceAtMost(1f) }
+          Modifier.graphicsLayer { alpha = 1f - (state.progress * 3.2f).coerceAtMost(1f) }
             .clickable(
               interactionSource = remember { MutableInteractionSource() },
               indication = null,
-              onClick = { if (isExpandable) state.expandSoft() },
+              onClick = {
+                if (isExpandable) {
+                  haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                  state.expandSoft()
+                }
+              },
             )
             .fillMaxWidth()
             .height(state.collapsedBound),

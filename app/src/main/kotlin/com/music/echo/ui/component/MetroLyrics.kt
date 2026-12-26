@@ -20,7 +20,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -377,11 +376,14 @@ fun MetroLyricsLine(
             } else {
               2.2
             }
-          val wordCount = words.size.coerceAtLeast(1)
-          val stepSec = rawLineDurationSec / wordCount
-          val wordDurationSec = (stepSec * 1.15).coerceIn(0.22, 0.75)
+          val totalChars = words.sumOf { it.length.coerceAtLeast(1) }.coerceAtLeast(1)
+          var cursorSec = startTimeSec
           words.mapIndexed { idx, wordText ->
-            val wordStart = startTimeSec + (idx * stepSec)
+            val share = wordText.length.coerceAtLeast(1).toDouble() / totalChars.toDouble()
+            val stepSec = rawLineDurationSec * share
+            val wordStart = cursorSec
+            cursorSec += stepSec
+            val wordDurationSec = (stepSec * 1.15).coerceIn(0.18, 0.95)
             MetroWordTimestamp(
               text = wordText,
               startTime = wordStart,
@@ -525,7 +527,7 @@ private fun WordLevelCanvasLyrics(
 
   var smoothPosition by remember { mutableLongStateOf(effectivePlaybackPosition + lyricsOffset) }
 
-  LaunchedEffect(isActiveLine, isPlaying, isAppInForeground) {
+  LaunchedEffect(isActiveLine, isPlaying, isAppInForeground, lyricsOffset) {
     if (isActiveLine && playerConnection != null) {
       var lastPlayerPos = playerConnection.player.currentPosition
       var lastUpdateTime = System.currentTimeMillis()
@@ -550,10 +552,10 @@ private fun WordLevelCanvasLyrics(
     }
   }
 
-  LaunchedEffect(effectivePlaybackPosition, isActiveLine) {
+  LaunchedEffect(effectivePlaybackPosition, isActiveLine, isPlaying, lyricsOffset) {
     if (!isActiveLine) {
       smoothPosition = effectivePlaybackPosition
-    } else if (smoothPosition == 0L && effectivePlaybackPosition > 0L) {
+    } else if (!isPlaying || smoothPosition == 0L) {
       smoothPosition = effectivePlaybackPosition + lyricsOffset
     }
   }
@@ -1163,14 +1165,16 @@ private fun WordLevelCanvasLyrics(
               val impactRatio = dur.toFloat() / wordLenText
               val fadeFactor =
                 (sungFactor * 5f).coerceIn(0f, 1f) * ((1f - sungFactor) * 8f).coerceIn(0f, 1f)
+              val basePresence = if (isGlow) 0.38f else 0.2f
               val impactFactor =
-                (((impactRatio - 100f) / 250f).coerceIn(0f, 1f) * 0.6f +
-                    ((dur.toFloat() - 300f) / 1500f).coerceIn(0f, 1f) * 0.4f)
+                (basePresence +
+                    ((impactRatio - 60f) / 220f).coerceIn(0f, 1f) * 0.4f +
+                    ((dur.toFloat() - 180f) / 1400f).coerceIn(0f, 1f) * 0.25f)
                   .coerceIn(0f, 1f) * fadeFactor
               if (impactFactor > 0.01f) {
-                val glowMultiplier = if (isGlow) 1.5f else 1.0f
-                val glowAlpha = ((if (isGlow) 0.5f else 0.35f) * impactFactor).coerceIn(0f, 0.6f)
-                val baseGlowRadius = 12.dp.toPx() * impactFactor * glowMultiplier
+                val glowMultiplier = if (isGlow) 1.45f else 1.0f
+                val glowAlpha = ((if (isGlow) 0.48f else 0.32f) * impactFactor).coerceIn(0f, 0.56f)
+                val baseGlowRadius = 11.dp.toPx() * impactFactor * glowMultiplier
                 val radiusBucket = (baseGlowRadius / 2f).toInt().coerceAtLeast(1) * 2
                 drawIntoCanvas { canvas ->
                   glowPaint.maskFilter =

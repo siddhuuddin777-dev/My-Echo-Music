@@ -387,7 +387,7 @@ fun Queue(
 
   var locked by rememberPreference(QueueEditLockKey, defaultValue = false)
 
-  val (useNewPlayerDesign, onUseNewPlayerDesignChange) =
+  val (useNewPlayerDesign) =
     rememberPreference(UseNewPlayerDesignKey, defaultValue = true)
   val (showCommentButton) = rememberPreference(ShowCommentButtonKey, defaultValue = false)
 
@@ -432,210 +432,132 @@ fun Queue(
       val isCyberpunk = MaterialTheme.isCyberpunkTheme
       val cyber = MaterialTheme.cyberpunk
       if (useNewPlayerDesign) {
+        val activeToggleBg =
+          when {
+            isNothing -> nothingTokens.textPrimary
+            isCyberpunk -> cyber.accent
+            else -> TextBackgroundColor.copy(alpha = 0.24f)
+          }
+        val activeToggleFg =
+          when {
+            isNothing -> nothingTokens.canvas
+            isCyberpunk -> cyber.surface0
+            else -> Color.White
+          }
+        val inactiveToggleFg =
+          when {
+            isNothing -> nothingTokens.textPrimary
+            else -> TextBackgroundColor.copy(alpha = 0.78f)
+          }
 
         Row(
-          horizontalArrangement = Arrangement.spacedBy(if (isNothing || isCyberpunk) 8.dp else 6.dp),
+          horizontalArrangement = Arrangement.SpaceEvenly,
           verticalAlignment = Alignment.CenterVertically,
           modifier =
             Modifier.fillMaxWidth()
-              .padding(horizontal = 30.dp, vertical = 12.dp)
+              .padding(horizontal = 24.dp, vertical = 10.dp)
               .windowInsetsPadding(
                 WindowInsets.systemBars.only(
                   WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal,
                 ),
               ),
         ) {
-          val buttonSize = 42.dp
-          val iconSize = 24.dp
-          val queueShape =
-            when {
-              isCyberpunk -> cyber.pillShape
-              isNothing -> CircleShape
-              else ->
-                RoundedCornerShape(
-                  topStart = 50.dp,
-                  bottomStart = 50.dp,
-                  topEnd = 3.dp,
-                  bottomEnd = 3.dp,
-                )
+          if (!isEpisode) {
+            Box(
+              contentAlignment = Alignment.Center,
+              modifier =
+                Modifier.size(46.dp)
+                  .clip(RoundedCornerShape(14.dp))
+                  .background(if (showInlineLyrics) activeToggleBg else Color.Transparent)
+                  .clickable {
+                    haptic.performHapticFeedback(
+                      if (showInlineLyrics) HapticFeedbackType.ToggleOff
+                      else HapticFeedbackType.ToggleOn,
+                    )
+                    onToggleLyrics()
+                  },
+            ) {
+              Icon(
+                painter = painterResource(id = R.drawable.lyrics),
+                contentDescription = stringResource(R.string.lyrics),
+                tint = if (showInlineLyrics) activeToggleFg else inactiveToggleFg,
+                modifier = Modifier.size(23.dp),
+              )
             }
-          val middleShape =
-            when {
-              isCyberpunk -> cyber.pillShape
-              isNothing -> CircleShape
-              else -> RoundedCornerShape(3.dp)
-            }
-          val repeatShape =
-            when {
-              isCyberpunk -> cyber.pillShape
-              isNothing -> CircleShape
-              else ->
-                RoundedCornerShape(
-                  topStart = 3.dp,
-                  bottomStart = 3.dp,
-                  topEnd = 50.dp,
-                  bottomEnd = 50.dp,
-                )
-            }
+          }
 
-          PlayerQueueButton(
-            icon = R.drawable.queue_music,
-            onClick = { state.expandSoft() },
-            isActive = false,
-            shape = queueShape,
-            modifier = Modifier.size(buttonSize),
-            textButtonColor = textButtonColor,
-            iconButtonColor = iconButtonColor,
-            iconSize = iconSize,
-            textBackgroundColor = TextBackgroundColor,
-            playerBackground = playerBackground,
-          )
-
-          PlayerQueueButton(
-            icon = R.drawable.bedtime,
-            onClick = {
-              if (sleepTimerEnabled) {
-                playerConnection.service.sleepTimer.clear()
-              } else {
-                showSleepTimerDialog = true
-              }
-            },
-            isActive = sleepTimerEnabled,
-            enabled = !isListenTogetherGuest,
-            shape = middleShape,
-            modifier = Modifier.size(buttonSize),
-            textButtonColor = textButtonColor,
-            iconButtonColor = iconButtonColor,
-            text = if (sleepTimerEnabled) makeTimeString(sleepTimerTimeLeft) else null,
-            iconSize = iconSize,
-            textBackgroundColor = TextBackgroundColor,
-            playerBackground = playerBackground,
-          )
-
-          PlayerQueueButton(
-            icon = R.drawable.ic_glyph_bar,
-            onClick = toggleGlyph,
-            isActive = glyphEnabled,
-            enabled = !isListenTogetherGuest,
-            shape = middleShape,
+          Box(
+            contentAlignment = Alignment.Center,
             modifier =
-              Modifier.size(buttonSize)
+              Modifier.size(46.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .clickable {
+                  haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                  showAudioDeviceBottomSheet = true
+                },
+          ) {
+            Icon(
+              painter =
+                painterResource(
+                  if (isBluetoothConnected) R.drawable.headset_applemusic
+                  else R.drawable.speaker_apple,
+                ),
+              contentDescription = null,
+              tint = inactiveToggleFg,
+              modifier = Modifier.size(24.dp),
+            )
+          }
+
+          Box(
+            contentAlignment = Alignment.Center,
+            modifier =
+              Modifier.size(46.dp)
+                .clip(RoundedCornerShape(14.dp))
                 .then(
                   if (glyphEnabled) {
                     Modifier.graphicsLayer {
                       shadowElevation = 10.dp.toPx()
-                      ambientShadowColor = textButtonColor.copy(alpha = 0.7f)
-                      spotShadowColor = textButtonColor.copy(alpha = 0.7f)
-                      shape = middleShape
+                      ambientShadowColor =
+                        (if (isNothing) NothingRed else Color.White).copy(alpha = 0.55f)
+                      spotShadowColor =
+                        (if (isNothing) NothingRed else Color.White).copy(alpha = 0.55f)
+                      shape = RoundedCornerShape(14.dp)
                       clip = false
                     }
                   } else Modifier,
-                ),
-            textButtonColor = textButtonColor,
-            iconButtonColor = iconButtonColor,
-            iconSize = iconSize,
-            textBackgroundColor = TextBackgroundColor,
-            playerBackground = playerBackground,
-          )
-
-          if (!isEpisode) {
-            PlayerQueueButton(
-              icon = R.drawable.lyrics,
-              onClick = { onToggleLyrics() },
-              isActive = showInlineLyrics,
-              shape = middleShape,
-              modifier = Modifier.size(buttonSize),
-              textButtonColor = textButtonColor,
-              iconButtonColor = iconButtonColor,
-              iconSize = iconSize,
-              textBackgroundColor = TextBackgroundColor,
-              playerBackground = playerBackground,
-            )
-          }
-
-          if (showCommentButton) {
-            PlayerQueueButton(
-              icon = R.drawable.chat_msg,
-              onClick = { showCommentSheet = true },
-              isActive = showCommentSheet,
-              shape = middleShape,
-              modifier = Modifier.size(buttonSize),
-              textButtonColor = textButtonColor,
-              iconButtonColor = iconButtonColor,
-              iconSize = iconSize,
-              textBackgroundColor = TextBackgroundColor,
-              playerBackground = playerBackground,
-            )
-          }
-
-          val shuffleModeEnabledInside by playerConnection.shuffleModeEnabled.collectAsState()
-          PlayerQueueButton(
-            icon = R.drawable.shuffle,
-            onClick = { playerConnection.player.shuffleModeEnabled = !shuffleModeEnabledInside },
-            isActive = shuffleModeEnabledInside,
-            enabled = !isListenTogetherGuest,
-            shape = middleShape,
-            modifier = Modifier.size(buttonSize),
-            textButtonColor = textButtonColor,
-            iconButtonColor = iconButtonColor,
-            iconSize = iconSize,
-            textBackgroundColor = TextBackgroundColor,
-            playerBackground = playerBackground,
-          )
-
-          PlayerQueueButton(
-            icon =
-              when (repeatMode) {
-                Player.REPEAT_MODE_ALL -> R.drawable.repeat
-                Player.REPEAT_MODE_ONE -> R.drawable.repeat_one
-                else -> R.drawable.repeat
-              },
-            onClick = { playerConnection.player.toggleRepeatMode() },
-            isActive = repeatMode != Player.REPEAT_MODE_OFF,
-            enabled = !isListenTogetherGuest,
-            shape = repeatShape,
-            modifier = Modifier.size(buttonSize),
-            textButtonColor = textButtonColor,
-            iconButtonColor = iconButtonColor,
-            iconSize = iconSize,
-            textBackgroundColor = TextBackgroundColor,
-            playerBackground = playerBackground,
-          )
-
-          Spacer(modifier = Modifier.weight(1f))
-
-          Box(
-            modifier =
-              Modifier.size(buttonSize)
-                .clip(CircleShape)
-                .background(if (isNothing) nothingTokens.surface1 else textButtonColor)
-                .then(
-                  if (isNothing) Modifier.border(1.dp, nothingTokens.border, CircleShape)
-                  else Modifier,
                 )
-                .clickable {
-                  menuState.show {
-                    PlayerMenu(
-                      mediaMetadata = mediaMetadata,
-                      navController = navController,
-                      playerBottomSheetState = playerBottomSheetState,
-                      isQueueLocked = locked,
-                      inSelectMode = inSelectMode,
-                      onShowDetailsDialog = {
-                        mediaMetadata?.id?.let { bottomSheetPageState.show { ShowMediaInfo(it) } }
-                      },
-                      onClearQueue = { showClearQueueDialog = true },
-                      onDismiss = menuState::dismiss,
-                    )
-                  }
-                },
-            contentAlignment = Alignment.Center,
+                .background(
+                  when {
+                    glyphEnabled && isNothing -> NothingRed.copy(alpha = 0.28f)
+                    glyphEnabled -> TextBackgroundColor.copy(alpha = 0.28f)
+                    else -> Color.Transparent
+                  },
+                )
+                .clickable(enabled = !isListenTogetherGuest) { toggleGlyph() },
           ) {
             Icon(
-              painter = painterResource(id = R.drawable.more_vert),
-              contentDescription = null,
-              modifier = Modifier.size(iconSize),
-              tint = if (isNothing) nothingTokens.textPrimary else iconButtonColor,
+              painter = painterResource(id = R.drawable.ic_glyph_bar),
+              contentDescription = "Glyph Bar Visualizer",
+              tint = if (glyphEnabled) Color.White else inactiveToggleFg,
+              modifier = Modifier.size(23.dp),
+            )
+          }
+
+          Box(
+            contentAlignment = Alignment.Center,
+            modifier =
+              Modifier.size(46.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .clickable {
+                  haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                  state.expandSoft()
+                },
+          ) {
+            Icon(
+              painter = painterResource(id = R.drawable.queue_music),
+              contentDescription = stringResource(R.string.queue),
+              tint = inactiveToggleFg,
+              modifier = Modifier.size(24.dp),
             )
           }
         }
@@ -890,8 +812,11 @@ fun Queue(
       }
 
     LaunchedEffect(reorderableState.isAnyItemDragging) {
-      if (!reorderableState.isAnyItemDragging) {
+      if (reorderableState.isAnyItemDragging) {
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+      } else {
         dragInfo?.let { (from, to) ->
+          haptic.performHapticFeedback(HapticFeedbackType.Confirm)
           val safeFrom = (from - headerItems).coerceIn(0, queueWindows.lastIndex)
           val safeTo = (to - headerItems).coerceIn(0, queueWindows.lastIndex)
 

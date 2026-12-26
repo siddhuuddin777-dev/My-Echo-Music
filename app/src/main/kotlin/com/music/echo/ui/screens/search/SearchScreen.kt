@@ -242,23 +242,24 @@ fun SearchScreen(
               style =
                 if (isNothing) NothingTextStyles.screenTitle
                 else
-                  MaterialTheme.typography.titleLarge.copy(
+                  MaterialTheme.typography.displaySmall.copy(
                     fontWeight = FontWeight.Bold,
-                    fontSize = 24.sp,
+                    letterSpacing = (-0.6).sp,
                   ),
               color = if (isNothing) tokens.textPrimary else MaterialTheme.colorScheme.onBackground,
             )
           }
         }
 
-        // Stadium-Pill SearchBar
+        // Apple Music Rounded Search Bar
+        val searchShape = if (isNothing) CircleShape else RoundedCornerShape(14.dp)
         Box(
           modifier =
             Modifier.fillMaxWidth()
               .padding(horizontal = 16.dp)
               .padding(top = if (searchActive) 10.dp else 0.dp, bottom = 12.dp)
-              .height(56.dp)
-              .clip(CircleShape)
+              .height(48.dp)
+              .clip(searchShape)
               .background(
                 when {
                   isNothing -> tokens.surface2
@@ -267,7 +268,7 @@ fun SearchScreen(
                 },
               )
               .then(
-                if (isNothing) Modifier.border(1.dp, tokens.border, CircleShape) else Modifier,
+                if (isNothing) Modifier.border(1.dp, tokens.border, searchShape) else Modifier,
               )
               .clickable {
                 if (!searchActive) {

@@ -288,9 +288,11 @@ fun Thumbnail(
   val isLocalMedia = mediaMetadata?.id?.isLocalMediaId() == true
   val isNothing = MaterialTheme.isNothingTheme
   val isCyberpunk = MaterialTheme.isCyberpunkTheme
+  val isPowerSaveMode = echo.music.iad1tya.ui.utils.LocalIsPowerSaveMode.current
   val playerBackground =
-    if (isNothing || isCyberpunk) PlayerBackgroundStyle.DEFAULT else playerBackgroundPref
-  val thumbnailCornerRadius by rememberPreference(ThumbnailCornerRadiusKey, defaultValue = 3f)
+    if (isNothing || isCyberpunk || isPowerSaveMode) PlayerBackgroundStyle.DEFAULT
+    else playerBackgroundPref
+  val thumbnailCornerRadius by rememberPreference(ThumbnailCornerRadiusKey, defaultValue = 7f)
 
   val textBackgroundColor =
     when {
@@ -414,8 +416,7 @@ fun Thumbnail(
     }
 
     AnimatedVisibility(
-      visible =
-        error == null && !(playerBackground == PlayerBackgroundStyle.APPLE_MUSIC && !isLandscape),
+      visible = error == null,
       enter = fadeIn(),
       exit = fadeOut(),
       modifier =
@@ -608,6 +609,7 @@ private fun ThumbnailItem(
     if (dataSaverEnabled || isPowerSaveMode || !isAppInForeground) false
     else canvasThumbnailAnimationPref
 
+  val thumbnailHaptic = androidx.compose.ui.platform.LocalHapticFeedback.current
   Box(
     modifier =
       modifier
@@ -655,14 +657,23 @@ private fun ThumbnailItem(
                   (layoutDirection == LayoutDirection.Rtl && offset.x < leftBound)
 
               if (isLeftSide) {
+                thumbnailHaptic.performHapticFeedback(
+                  androidx.compose.ui.hapticfeedback.HapticFeedbackType.VirtualKey,
+                )
                 playerConnection.player.seekTo((currentPosition - skipAmount).coerceAtLeast(0))
                 onSeek(context.getString(R.string.seek_backward_dynamic, skipAmount / 1000), true)
               } else if (isRightSide) {
+                thumbnailHaptic.performHapticFeedback(
+                  androidx.compose.ui.hapticfeedback.HapticFeedbackType.VirtualKey,
+                )
                 playerConnection.player.seekTo(
                   (currentPosition + skipAmount).coerceAtMost(duration),
                 )
                 onSeek(context.getString(R.string.seek_forward_dynamic, skipAmount / 1000), true)
               } else {
+                thumbnailHaptic.performHapticFeedback(
+                  androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm,
+                )
                 if (playerConnection.player.playWhenReady) {
                   playerConnection.player.pause()
                 } else {

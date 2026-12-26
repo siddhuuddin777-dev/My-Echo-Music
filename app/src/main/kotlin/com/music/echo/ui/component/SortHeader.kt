@@ -64,24 +64,30 @@ inline fun <reified T : Enum<T>> SortHeader(
   val tokens = MaterialTheme.nothing
   val isCyberpunk = MaterialTheme.isCyberpunkTheme
   val cyber = MaterialTheme.cyberpunk
+  val sortHaptic = androidx.compose.ui.platform.LocalHapticFeedback.current
 
   SplitButtonLayout(
     leadingButton = {
       SplitButtonDefaults.LeadingButton(
-        onClick = { menuExpanded = !menuExpanded },
+        onClick = {
+          sortHaptic.performHapticFeedback(
+            androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick,
+          )
+          menuExpanded = !menuExpanded
+        },
         colors =
           ButtonDefaults.buttonColors(
             containerColor =
               when {
                 isCyberpunk -> cyber.surface2
                 isNothing -> tokens.surface2
-                else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
               },
             contentColor =
               when {
                 isCyberpunk -> cyber.accentCyan
                 isNothing -> tokens.textPrimary
-                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                else -> MaterialTheme.colorScheme.primary
               },
           ),
         border =
@@ -118,20 +124,25 @@ inline fun <reified T : Enum<T>> SortHeader(
         ) {
           SplitButtonDefaults.TrailingButton(
             checked = false,
-            onCheckedChange = { onSortDescendingChange(!sortDescending) },
+            onCheckedChange = {
+              sortHaptic.performHapticFeedback(
+                androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick,
+              )
+              onSortDescendingChange(!sortDescending)
+            },
             colors =
               ButtonDefaults.buttonColors(
                 containerColor =
                   when {
                     isCyberpunk -> cyber.surface2
                     isNothing -> tokens.surface2
-                    else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                    else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
                   },
                 contentColor =
                   when {
                     isCyberpunk -> cyber.accentCyan
                     isNothing -> tokens.textPrimary
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    else -> MaterialTheme.colorScheme.primary
                   },
               ),
             border =
@@ -164,11 +175,16 @@ inline fun <reified T : Enum<T>> SortHeader(
       } else {
         SplitButtonDefaults.TrailingButton(
           checked = menuExpanded,
-          onCheckedChange = { menuExpanded = it },
+          onCheckedChange = {
+            sortHaptic.performHapticFeedback(
+              androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick,
+            )
+            menuExpanded = it
+          },
           colors =
             ButtonDefaults.buttonColors(
-              containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-              contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+              containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+              contentColor = MaterialTheme.colorScheme.primary,
             ),
           modifier =
             Modifier.semantics {
@@ -205,8 +221,7 @@ inline fun <reified T : Enum<T>> SortHeader(
         text = {
           Text(
             text = stringResource(sortTypeText(type)),
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Normal,
+            style = MaterialTheme.typography.bodyLarge,
           )
         },
         trailingIcon = {
@@ -216,10 +231,16 @@ inline fun <reified T : Enum<T>> SortHeader(
                 if (sortType == type) R.drawable.radio_button_checked
                 else R.drawable.radio_button_unchecked,
               ),
+            tint =
+              if (sortType == type) MaterialTheme.colorScheme.primary
+              else MaterialTheme.colorScheme.onSurfaceVariant,
             contentDescription = null,
           )
         },
         onClick = {
+          sortHaptic.performHapticFeedback(
+            androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick,
+          )
           onSortTypeChange(type)
           menuExpanded = false
         },
