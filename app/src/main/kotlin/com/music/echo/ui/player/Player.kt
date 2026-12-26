@@ -3334,11 +3334,12 @@ fun BottomSheetPlayer(
                     if (effectiveIsPlaying) stringResource(R.string.pause)
                     else stringResource(R.string.play)
                   }
+                val playReducedMotion = echo.music.iad1tya.ui.utils.LocalReducedMotion.current
                 AnimatedContent(
                   targetState = playIconRes,
                   transitionSpec = {
                     echo.music.iad1tya.ui.theme.MotionTokens.stateIconTransition(
-                      echo.music.iad1tya.ui.utils.LocalReducedMotion.current,
+                      playReducedMotion,
                     )
                   },
                   label = "playerPlayPauseMorph",

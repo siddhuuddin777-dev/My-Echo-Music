@@ -1170,11 +1170,12 @@ fun Queue(
                   Player.REPEAT_MODE_ONE -> R.drawable.repeat_one
                   else -> R.drawable.repeat
                 }
+              val repeatReducedMotion = echo.music.iad1tya.ui.utils.LocalReducedMotion.current
               androidx.compose.animation.AnimatedContent(
                 targetState = repeatIconRes,
                 transitionSpec = {
                   echo.music.iad1tya.ui.theme.MotionTokens.stateIconTransition(
-                    echo.music.iad1tya.ui.utils.LocalReducedMotion.current,
+                    repeatReducedMotion,
                   )
                 },
                 label = "queueRepeatMorph",
