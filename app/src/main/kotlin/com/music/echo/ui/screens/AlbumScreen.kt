@@ -112,6 +112,7 @@ import echo.music.iad1tya.ui.player.CanvasArtworkPlayer
 import echo.music.iad1tya.ui.theme.NothingRed
 import echo.music.iad1tya.ui.theme.NothingTextStyles
 import echo.music.iad1tya.ui.theme.isNothingTheme
+import echo.music.iad1tya.ui.theme.headerParallax
 import echo.music.iad1tya.ui.theme.nothing
 import echo.music.iad1tya.ui.utils.backToMain
 import echo.music.iad1tya.utils.listItemShape
@@ -252,7 +253,12 @@ fun AlbumScreen(
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
           if (!isNothing) {
             Box(
-              modifier = Modifier.matchParentSize().offset { IntOffset(x = 0, y = headerOffset) },
+              modifier =
+                Modifier.matchParentSize()
+                  .headerParallax(
+                    lazyListState = lazyListState,
+                    baseOffsetYPx = headerOffset.toFloat(),
+                  ),
             ) {
               Box(modifier = Modifier.fillMaxSize()) {
                 AsyncImage(

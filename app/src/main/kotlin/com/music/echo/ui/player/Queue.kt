@@ -559,11 +559,24 @@ fun Queue(
                 )
                 .clickable(enabled = !isListenTogetherGuest) { toggleGlyph() },
           ) {
+            val glyphIconScale by
+              androidx.compose.animation.core.animateFloatAsState(
+                targetValue = if (glyphEnabled) 1.08f else 1f,
+                animationSpec =
+                  echo.music.iad1tya.ui.theme.MotionTokens.snappyFloat(
+                    echo.music.iad1tya.ui.utils.LocalReducedMotion.current,
+                  ),
+                label = "glyphIconScale",
+              )
             Icon(
               painter = painterResource(id = R.drawable.ic_glyph_bar),
               contentDescription = "Glyph Bar Visualizer",
               tint = if (glyphEnabled) Color.White else inactiveToggleFg,
-              modifier = Modifier.size(23.dp),
+              modifier =
+                Modifier.size(23.dp).graphicsLayer {
+                  scaleX = glyphIconScale
+                  scaleY = glyphIconScale
+                },
             )
           }
 
@@ -1110,10 +1123,23 @@ fun Queue(
                 ),
               modifier = Modifier.weight(1f).height(56.dp),
             ) {
+              val shuffleScale by
+                androidx.compose.animation.core.animateFloatAsState(
+                  targetValue = if (shuffleModeEnabled) 1.08f else 1f,
+                  animationSpec =
+                    echo.music.iad1tya.ui.theme.MotionTokens.snappyFloat(
+                      echo.music.iad1tya.ui.utils.LocalReducedMotion.current,
+                    ),
+                  label = "queueShuffleScale",
+                )
               Icon(
                 painter = painterResource(R.drawable.shuffle),
                 contentDescription = null,
-                modifier = Modifier.size(22.dp),
+                modifier =
+                  Modifier.size(22.dp).graphicsLayer {
+                    scaleX = shuffleScale
+                    scaleY = shuffleScale
+                  },
               )
               Spacer(Modifier.size(ToggleButtonDefaults.IconSpacing))
               Text(
@@ -1138,18 +1164,27 @@ fun Queue(
                 ),
               modifier = Modifier.weight(1f).height(56.dp),
             ) {
-              Icon(
-                painter =
-                  painterResource(
-                    when (repeatMode) {
-                      Player.REPEAT_MODE_ALL -> R.drawable.repeat
-                      Player.REPEAT_MODE_ONE -> R.drawable.repeat_one
-                      else -> R.drawable.repeat
-                    },
-                  ),
-                contentDescription = null,
-                modifier = Modifier.size(22.dp),
-              )
+              val repeatIconRes =
+                when (repeatMode) {
+                  Player.REPEAT_MODE_ALL -> R.drawable.repeat
+                  Player.REPEAT_MODE_ONE -> R.drawable.repeat_one
+                  else -> R.drawable.repeat
+                }
+              androidx.compose.animation.AnimatedContent(
+                targetState = repeatIconRes,
+                transitionSpec = {
+                  echo.music.iad1tya.ui.theme.MotionTokens.stateIconTransition(
+                    echo.music.iad1tya.ui.utils.LocalReducedMotion.current,
+                  )
+                },
+                label = "queueRepeatMorph",
+              ) { iconRes ->
+                Icon(
+                  painter = painterResource(iconRes),
+                  contentDescription = null,
+                  modifier = Modifier.size(22.dp),
+                )
+              }
               Spacer(Modifier.size(ToggleButtonDefaults.IconSpacing))
               Text(
                 text = stringResource(R.string.repeat),

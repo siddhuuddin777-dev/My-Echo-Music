@@ -186,10 +186,11 @@ fun MetroLyricsLine(
       else -> 0.45f
     }
 
+  val reducedMotion = echo.music.iad1tya.ui.utils.LocalReducedMotion.current
   val animatedAlpha by
     animateFloatAsState(
       targetValue = targetAlpha,
-      animationSpec = tween(durationMillis = 280),
+      animationSpec = echo.music.iad1tya.ui.theme.MotionTokens.gentleFloat(reducedMotion),
       label = "lineAlpha",
     )
 
@@ -198,6 +199,7 @@ fun MetroLyricsLine(
       enableBlur &&
         !isNothing &&
         !isPowerSaveMode &&
+        !reducedMotion &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
         isSynced &&
         isAutoScrollActive &&
@@ -218,7 +220,7 @@ fun MetroLyricsLine(
   val animatedBlur by
     animateDpAsState(
       targetValue = targetBlur,
-      animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
+      animationSpec = echo.music.iad1tya.ui.theme.MotionTokens.gentleDp(reducedMotion),
       label = "lineBlur",
     )
 
@@ -232,11 +234,7 @@ fun MetroLyricsLine(
           isActive || !isSynced -> 1f
           else -> 0.96f
         },
-      animationSpec =
-        androidx.compose.animation.core.spring(
-          dampingRatio = 0.78f,
-          stiffness = if (isNothing) 420f else 340f,
-        ),
+      animationSpec = echo.music.iad1tya.ui.theme.MotionTokens.gentleFloat(reducedMotion),
       label = "lineScale",
     )
 

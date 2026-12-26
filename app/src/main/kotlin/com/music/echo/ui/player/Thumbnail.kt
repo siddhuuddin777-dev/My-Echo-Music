@@ -75,6 +75,7 @@ import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
+import coil3.request.crossfade
 import com.music.innertube.models.PODCAST_BROWSE_PREFIX
 import com.music.innertube.models.WatchEndpoint.WatchEndpointMusicSupportedConfigs.WatchEndpointMusicConfig.Companion.MUSIC_VIDEO_TYPE_PODCAST_EPISODE
 import echo.music.iad1tya.LocalListenTogetherManager
@@ -924,18 +925,14 @@ private fun ThumbnailItem(
         }
       }
     } else {
+      val reducedMotion = echo.music.iad1tya.ui.utils.LocalReducedMotion.current
       val playPauseArtScale by
         androidx.compose.animation.core.animateFloatAsState(
           targetValue = if (isPlaying || !isCurrentItem) 1f else 0.88f,
           animationSpec =
-            if (isAppInForeground && !isPowerSaveMode) {
-              androidx.compose.animation.core.spring(
-                dampingRatio = 0.72f,
-                stiffness = 360f,
-              )
-            } else {
-              androidx.compose.animation.core.snap()
-            },
+            echo.music.iad1tya.ui.theme.MotionTokens.gentleFloat(
+              reducedMotion = reducedMotion || !isAppInForeground,
+            ),
           label = "playPauseArtScale",
         )
       val currentArtworkUrlForTint =
@@ -1012,6 +1009,7 @@ private fun ThumbnailImage(
 ) {
   val isNothing = MaterialTheme.isNothingTheme
   val tokens = MaterialTheme.nothing
+  val reducedMotion = echo.music.iad1tya.ui.utils.LocalReducedMotion.current
   Box(
     modifier =
       modifier
@@ -1023,6 +1021,7 @@ private fun ThumbnailImage(
       model =
         ImageRequest.Builder(LocalContext.current)
           .data(currentUrl)
+          .crossfade(if (reducedMotion) 0 else 240)
           .memoryCachePolicy(CachePolicy.ENABLED)
           .diskCachePolicy(CachePolicy.ENABLED)
           .networkCachePolicy(CachePolicy.ENABLED)

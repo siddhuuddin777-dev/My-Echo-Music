@@ -115,6 +115,7 @@ import echo.music.iad1tya.ui.menu.SelectionSongMenu
 import echo.music.iad1tya.ui.menu.SongMenu
 import echo.music.iad1tya.ui.theme.NothingTextStyles
 import echo.music.iad1tya.ui.theme.isNothingTheme
+import echo.music.iad1tya.ui.theme.headerParallax
 import echo.music.iad1tya.ui.theme.nothing
 import echo.music.iad1tya.ui.utils.backToMain
 import echo.music.iad1tya.utils.listItemShape
@@ -346,6 +347,7 @@ fun AutoPlaylistScreen(
                 onShowRemoveDownloadDialog = { showRemoveDownloadDialog = true },
                 menuState = menuState,
                 playerConnection = playerConnection,
+                lazyListState = state,
                 modifier = Modifier.animateItem(),
               )
             }
@@ -595,6 +597,7 @@ private fun AutoPlaylistHeader(
   onShowRemoveDownloadDialog: () -> Unit,
   menuState: echo.music.iad1tya.ui.component.MenuState,
   playerConnection: PlayerConnection?,
+  lazyListState: androidx.compose.foundation.lazy.LazyListState,
   modifier: Modifier = Modifier,
 ) {
   val isNothing = MaterialTheme.isNothingTheme
@@ -613,7 +616,9 @@ private fun AutoPlaylistHeader(
     if (songs.isNotEmpty()) {
       echo.music.iad1tya.ui.component.OnlineBlur(
         thumbnailUrl = songs.getOrNull(0)?.thumbnailUrl ?: "",
-        modifier = Modifier.matchParentSize().offset { IntOffset(0, headerOffset) },
+        modifier =
+          Modifier.matchParentSize()
+            .headerParallax(lazyListState = lazyListState, baseOffsetYPx = headerOffset.toFloat()),
       )
     }
 

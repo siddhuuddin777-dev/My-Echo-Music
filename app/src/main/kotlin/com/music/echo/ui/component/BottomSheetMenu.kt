@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -98,6 +99,24 @@ fun AnimatedBottomSheet(
     return
   }
 
+  val reducedMotion = echo.music.iad1tya.ui.utils.LocalReducedMotion.current
+  val sheetScale by
+    androidx.compose.animation.core.animateFloatAsState(
+      targetValue = if (isVisible) 1f else 0.96f,
+      animationSpec = echo.music.iad1tya.ui.theme.MotionTokens.fluidSheetFloat(reducedMotion),
+      label = "animatedSheetScale",
+    )
+  val sheetAlpha by
+    androidx.compose.animation.core.animateFloatAsState(
+      targetValue = if (isVisible) 1f else 0f,
+      animationSpec =
+        androidx.compose.animation.core.tween(
+          durationMillis =
+            if (reducedMotion) echo.music.iad1tya.ui.theme.MotionTokens.REDUCED_FADE_MS else 180,
+        ),
+      label = "animatedSheetAlpha",
+    )
+
   ModalBottomSheet(
     onDismissRequest = onDismissRequest,
     modifier = modifier,
@@ -111,7 +130,17 @@ fun AnimatedBottomSheet(
     dragHandle = dragHandle,
     contentWindowInsets = contentWindowInsets,
     properties = properties,
-    content = lastContent,
+    content = {
+      Column(
+        modifier =
+          Modifier.fillMaxWidth().graphicsLayer {
+            scaleX = sheetScale
+            scaleY = sheetScale
+            alpha = sheetAlpha
+          },
+        content = lastContent,
+      )
+    },
   )
 }
 

@@ -163,3 +163,61 @@ fun rememberIsAppInForeground(): State<Boolean> {
 
   return state
 }
+
+/**
+ * Single root-level reduced-motion flag provided once in `MainActivity`.
+ * True whenever Battery Saver ([LocalIsPowerSaveMode]) OR Android's system "Remove animations"
+ * accessibility setting (`ANIMATOR_DURATION_SCALE == 0f`) is active.
+ */
+val LocalReducedMotion = staticCompositionLocalOf { false }
+
+/**
+ * Observes Android's system animation scale (`Settings.Global.ANIMATOR_DURATION_SCALE`).
+ * Returns true when animations are disabled via Developer Options or Accessibility "Remove
+ * animations". Call once at the root and combine with [LocalIsPowerSaveMode] into
+ * [LocalReducedMotion].
+ */
+@Composable
+fun rememberSystemReducedMotion(): State<Boolean> {
+  val context = LocalContext.current
+  val contentResolver = context.contentResolver
+  val state = remember(contentResolver) {
+    val scale =
+      runCatching {
+          android.provider.Settings.Global.getFloat(
+            contentResolver,
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f,
+          )
+        }
+        .getOrDefault(1f)
+    mutableStateOf(scale == 0f)
+  }
+
+  DisposableEffect(contentResolver) {
+    val uri =
+      android.provider.Settings.Global.getUriFor(
+        android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+      )
+    val observer =
+      object : android.database.ContentObserver(android.os.Handler(android.os.Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) {
+          val scale =
+            runCatching {
+                android.provider.Settings.Global.getFloat(
+                  contentResolver,
+                  android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+                  1f,
+                )
+              }
+              .getOrDefault(1f)
+          state.value = scale == 0f
+        }
+      }
+    runCatching { contentResolver.registerContentObserver(uri, false, observer) }
+    onDispose { runCatching { contentResolver.unregisterContentObserver(observer) } }
+  }
+
+  return state
+}
+

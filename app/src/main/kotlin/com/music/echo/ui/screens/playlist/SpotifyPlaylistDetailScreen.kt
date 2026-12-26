@@ -104,6 +104,7 @@ import echo.music.iad1tya.ui.component.OnlineBlur
 import echo.music.iad1tya.ui.component.PlayingIndicator
 import echo.music.iad1tya.ui.theme.NothingTextStyles
 import echo.music.iad1tya.ui.theme.isNothingTheme
+import echo.music.iad1tya.ui.theme.headerParallax
 import echo.music.iad1tya.ui.theme.nothing
 import echo.music.iad1tya.utils.joinByBullet
 import echo.music.iad1tya.utils.listItemShape
@@ -222,6 +223,7 @@ fun SpotifyPlaylistDetailScreen(
               tracks = uiState.tracks,
               totalCount = if (uiState.totalCount > 0) uiState.totalCount else uiState.tracks.size,
               isPlaylistPlaying = isPlaylistPlaying,
+              lazyListState = lazyListState,
               onPlayClick = {
                 if (isPlaylistCurrent) {
                   playerConnection?.togglePlayPause()
@@ -562,6 +564,7 @@ private fun SpotifyPlaylistHeader(
   tracks: List<SpotifyTrack>,
   totalCount: Int,
   isPlaylistPlaying: Boolean,
+  lazyListState: androidx.compose.foundation.lazy.LazyListState,
   onPlayClick: () -> Unit,
   onShuffle: () -> Unit,
   onShare: () -> Unit,
@@ -575,7 +578,9 @@ private fun SpotifyPlaylistHeader(
     // Ambient Blur Backdrop extending under status bar and TopAppBar
     OnlineBlur(
       thumbnailUrl = coverUrl,
-      modifier = Modifier.matchParentSize().offset { IntOffset(0, headerOffset) },
+      modifier =
+        Modifier.matchParentSize()
+          .headerParallax(lazyListState = lazyListState, baseOffsetYPx = headerOffset.toFloat()),
     )
 
     Column(

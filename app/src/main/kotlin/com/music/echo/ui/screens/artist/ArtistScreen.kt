@@ -140,6 +140,7 @@ import echo.music.iad1tya.ui.menu.YouTubePlaylistMenu
 import echo.music.iad1tya.ui.menu.YouTubeSongMenu
 import echo.music.iad1tya.ui.theme.NothingTextStyles
 import echo.music.iad1tya.ui.theme.isNothingTheme
+import echo.music.iad1tya.ui.theme.headerParallax
 import echo.music.iad1tya.ui.theme.nothing
 import echo.music.iad1tya.ui.utils.backToMain
 import echo.music.iad1tya.ui.utils.fadingEdge
@@ -298,9 +299,12 @@ fun ArtistScreen(
             if (!isNothing && (thumbnail != null || headerVideoUrl != null)) {
               Box(
                 modifier =
-                  Modifier.fillMaxWidth().height(artHeightDp).offset {
-                    IntOffset(x = 0, y = headerOffset)
-                  },
+                  Modifier.fillMaxWidth()
+                    .height(artHeightDp)
+                    .headerParallax(
+                      lazyListState = lazyListState,
+                      baseOffsetYPx = headerOffset.toFloat(),
+                    ),
               ) {
                 Box(
                   modifier =

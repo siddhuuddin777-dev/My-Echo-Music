@@ -33,12 +33,15 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -69,12 +72,37 @@ fun DefaultDialog(
   val tokens = MaterialTheme.nothing
   val isCyberpunk = MaterialTheme.isCyberpunkTheme
   val cyber = MaterialTheme.cyberpunk
+  val reducedMotion = echo.music.iad1tya.ui.utils.LocalReducedMotion.current
+  val isAppInForeground = echo.music.iad1tya.ui.utils.LocalIsAppInForeground.current
+  var shown by remember { mutableStateOf(reducedMotion || !isAppInForeground) }
+  LaunchedEffect(Unit) { shown = true }
+  val dialogScale by
+    androidx.compose.animation.core.animateFloatAsState(
+      targetValue = if (shown) 1f else 0.94f,
+      animationSpec = echo.music.iad1tya.ui.theme.MotionTokens.fluidSheetFloat(reducedMotion),
+      label = "dialogScale",
+    )
+  val dialogAlpha by
+    androidx.compose.animation.core.animateFloatAsState(
+      targetValue = if (shown) 1f else 0f,
+      animationSpec =
+        androidx.compose.animation.core.tween(
+          durationMillis =
+            if (reducedMotion) echo.music.iad1tya.ui.theme.MotionTokens.REDUCED_FADE_MS else 180,
+        ),
+      label = "dialogAlpha",
+    )
   Dialog(
     onDismissRequest = onDismiss,
     properties = DialogProperties(usePlatformDefaultWidth = false),
   ) {
     Surface(
-      modifier = Modifier.padding(24.dp),
+      modifier =
+        Modifier.padding(24.dp).graphicsLayer {
+          scaleX = dialogScale
+          scaleY = dialogScale
+          alpha = dialogAlpha
+        },
       shape =
         when {
           isCyberpunk -> cyber.cardShape

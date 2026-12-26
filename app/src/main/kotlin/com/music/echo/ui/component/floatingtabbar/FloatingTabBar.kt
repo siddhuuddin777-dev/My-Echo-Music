@@ -737,23 +737,26 @@ private fun SharedTransitionScope.ExpandedTabs(
   val targetHeight = tabHeights[selectedIndex] ?: 0.dp
   val targetOffset = tabOffsets[selectedIndex] ?: 0.dp
 
+  val reducedMotion = echo.music.iad1tya.ui.utils.LocalReducedMotion.current
+  val indicatorSpec = echo.music.iad1tya.ui.theme.MotionTokens.snappyDp(reducedMotion)
+
   val animatedWidth by
     animateDpAsState(
       targetValue = targetWidth,
       label = "width",
-      animationSpec = spring(stiffness = 500f, dampingRatio = 0.9f),
+      animationSpec = indicatorSpec,
     )
   val animatedHeight by
     animateDpAsState(
       targetValue = targetHeight,
       label = "height",
-      animationSpec = spring(stiffness = 500f, dampingRatio = 0.9f),
+      animationSpec = indicatorSpec,
     )
   val animatedOffset by
     animateDpAsState(
       targetValue = targetOffset,
       label = "offset",
-      animationSpec = spring(stiffness = 500f, dampingRatio = 0.9f),
+      animationSpec = indicatorSpec,
     )
 
   Box(

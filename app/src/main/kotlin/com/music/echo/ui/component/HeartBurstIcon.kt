@@ -14,12 +14,16 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import echo.music.iad1tya.R
+import echo.music.iad1tya.ui.theme.MotionTokens
 import echo.music.iad1tya.ui.theme.NothingRed
 import echo.music.iad1tya.ui.theme.isNothingTheme
+import echo.music.iad1tya.ui.utils.LocalIsAppInForeground
+import echo.music.iad1tya.ui.utils.LocalReducedMotion
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -39,30 +43,34 @@ fun HeartBurstIcon(
     } else {
       likedColor
     }
+  val reducedMotion = LocalReducedMotion.current
+  val isAppInForeground = LocalIsAppInForeground.current
   val burstAnim = remember { Animatable(0f) }
   var wasLiked by remember { mutableStateOf(isLiked) }
 
-  LaunchedEffect(isLiked) {
-    if (isLiked && !wasLiked) {
+  LaunchedEffect(isLiked, reducedMotion, isAppInForeground) {
+    if (isLiked && !wasLiked && !reducedMotion && isAppInForeground) {
       burstAnim.snapTo(0f)
       burstAnim.animateTo(
         targetValue = 1f,
-        animationSpec = tween(durationMillis = 500, easing = LinearOutSlowInEasing),
+        animationSpec = tween(durationMillis = 420, easing = LinearOutSlowInEasing),
       )
+    } else if (reducedMotion) {
+      burstAnim.snapTo(0f)
     }
     wasLiked = isLiked
   }
 
-  val actualScale =
-    if (burstAnim.isRunning) {
-      if (burstAnim.value < 0.3f) 1f + burstAnim.value else 1.3f - (burstAnim.value - 0.3f) * 0.4f
-    } else {
-      1f
-    }
+  val targetPopScale by
+    animateFloatAsState(
+      targetValue = if (isLiked && !reducedMotion && burstAnim.isRunning && burstAnim.value < 0.35f) 1.24f else 1f,
+      animationSpec = MotionTokens.snappyFloat(reducedMotion),
+      label = "heartPopScale",
+    )
 
   Box(contentAlignment = Alignment.Center, modifier = modifier) {
     // Draw the bursting particles
-    if (burstAnim.value > 0f && burstAnim.value < 1f) {
+    if (!reducedMotion && burstAnim.value > 0f && burstAnim.value < 1f) {
       val progress = burstAnim.value
       val alpha = (1f - progress).coerceIn(0f, 1f)
 
@@ -95,13 +103,17 @@ fun HeartBurstIcon(
       }
     }
 
-    // Main Icon
+    // Main Icon scaled purely on GPU (no relayout per frame)
     Icon(
       painter =
         painterResource(id = if (isLiked) R.drawable.favorite else R.drawable.favorite_border),
       contentDescription = null,
       tint = if (isLiked) effectiveLikedColor else unlikedColor,
-      modifier = Modifier.size(iconSize * actualScale),
+      modifier =
+        Modifier.size(iconSize).graphicsLayer {
+          scaleX = targetPopScale
+          scaleY = targetPopScale
+        },
     )
   }
 }

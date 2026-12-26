@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import coil3.request.crossfade
 import echo.music.iad1tya.LocalListenTogetherManager
 import echo.music.iad1tya.LocalPlayerConnection
 import echo.music.iad1tya.R
@@ -156,18 +157,17 @@ fun FloatingMiniPlayer(
     }
 
   val isPowerSaveMode = LocalIsPowerSaveMode.current
+  val reducedMotion = echo.music.iad1tya.ui.utils.LocalReducedMotion.current
   val isAppInForeground = echo.music.iad1tya.ui.utils.LocalIsAppInForeground.current
   val pressInteractionSource = remember { MutableInteractionSource() }
   val isPressed by pressInteractionSource.collectIsPressedAsState()
   val pressScale by
     animateFloatAsState(
-      targetValue = if (!isPowerSaveMode && isAppInForeground && isPressed) 0.97f else 1f,
+      targetValue = if (!reducedMotion && isAppInForeground && isPressed) 0.97f else 1f,
       animationSpec =
-        if (!isPowerSaveMode && isAppInForeground) {
-          spring(dampingRatio = 0.68f, stiffness = 560f)
-        } else {
-          androidx.compose.animation.core.snap()
-        },
+        echo.music.iad1tya.ui.theme.MotionTokens.snappyFloat(
+          reducedMotion = reducedMotion || !isAppInForeground,
+        ),
       label = "accessoryPressScale",
     )
 
@@ -289,10 +289,11 @@ fun FloatingMiniPlayer(
       } else {
         val context = androidx.compose.ui.platform.LocalContext.current
         val artworkRequest =
-          remember(context, resolvedArtwork) {
+          remember(context, resolvedArtwork, reducedMotion) {
             coil3.request.ImageRequest.Builder(context)
               .data(resolvedArtwork)
               .size(160, 160)
+              .crossfade(if (reducedMotion) 0 else 200)
               .build()
           }
         val dominantArtColor by
@@ -418,12 +419,20 @@ fun FloatingMiniPlayer(
                 playerConnection.togglePlayPause()
               },
         ) {
-          Icon(
-            painter = painterResource(if (isPlaying) R.drawable.pause else R.drawable.play),
-            contentDescription = null,
-            tint = tokens.canvas,
-            modifier = Modifier.size(if (isInline) 18.dp else 22.dp),
-          )
+          androidx.compose.animation.AnimatedContent(
+            targetState = isPlaying,
+            transitionSpec = {
+              echo.music.iad1tya.ui.theme.MotionTokens.stateIconTransition(reducedMotion)
+            },
+            label = "floatingMiniNothingPlayPause",
+          ) { playing ->
+            Icon(
+              painter = painterResource(if (playing) R.drawable.pause else R.drawable.play),
+              contentDescription = null,
+              tint = tokens.canvas,
+              modifier = Modifier.size(if (isInline) 18.dp else 22.dp),
+            )
+          }
         }
         if (!isInline) {
           Spacer(Modifier.width(6.dp))
@@ -450,11 +459,19 @@ fun FloatingMiniPlayer(
           },
           modifier = Modifier.size(controlSize),
         ) {
-          Icon(
-            painter = painterResource(if (isPlaying) R.drawable.pause else R.drawable.play),
-            contentDescription = null,
-            tint = effectiveContentColor,
-          )
+          androidx.compose.animation.AnimatedContent(
+            targetState = isPlaying,
+            transitionSpec = {
+              echo.music.iad1tya.ui.theme.MotionTokens.stateIconTransition(reducedMotion)
+            },
+            label = "floatingMiniPlayPause",
+          ) { playing ->
+            Icon(
+              painter = painterResource(if (playing) R.drawable.pause else R.drawable.play),
+              contentDescription = null,
+              tint = effectiveContentColor,
+            )
+          }
         }
 
         if (!isInline) {

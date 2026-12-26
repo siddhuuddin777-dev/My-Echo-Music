@@ -145,6 +145,7 @@ import echo.music.iad1tya.ui.menu.YouTubeSelectionSongMenu
 import echo.music.iad1tya.ui.menu.YouTubeSongMenu
 import echo.music.iad1tya.ui.theme.NothingTextStyles
 import echo.music.iad1tya.ui.theme.isNothingTheme
+import echo.music.iad1tya.ui.theme.headerParallax
 import echo.music.iad1tya.ui.theme.nothing
 import echo.music.iad1tya.ui.utils.backToMain
 import echo.music.iad1tya.utils.PodcastProgress
@@ -329,6 +330,7 @@ fun OnlinePlaylistScreen(
                 loadAllSongs = viewModel::loadAllSongs,
                 listedSongs = filteredSongs.map { it.second },
                 oldestFirst = oldestFirst,
+                lazyListState = lazyListState,
               )
             }
             if (playlist.isPodcast) {
@@ -660,6 +662,7 @@ private fun OnlinePlaylistHeader(
   loadAllSongs: suspend () -> List<SongItem>,
   listedSongs: List<SongItem>,
   oldestFirst: Boolean,
+  lazyListState: androidx.compose.foundation.lazy.LazyListState,
   modifier: Modifier = Modifier,
 ) {
   val isNothing = MaterialTheme.isNothingTheme
@@ -681,7 +684,9 @@ private fun OnlinePlaylistHeader(
   Box(modifier = modifier.fillMaxWidth()) {
     OnlineBlur(
       thumbnailUrl = playlist.thumbnail,
-      modifier = Modifier.matchParentSize().offset { IntOffset(0, headerOffset) },
+      modifier =
+        Modifier.matchParentSize()
+          .headerParallax(lazyListState = lazyListState, baseOffsetYPx = headerOffset.toFloat()),
     )
 
     Column(

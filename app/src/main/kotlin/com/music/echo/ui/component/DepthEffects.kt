@@ -39,8 +39,10 @@ import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.toBitmap
+import echo.music.iad1tya.ui.theme.MotionTokens
 import echo.music.iad1tya.ui.utils.LocalIsAppInForeground
 import echo.music.iad1tya.ui.utils.LocalIsPowerSaveMode
+import echo.music.iad1tya.ui.utils.LocalReducedMotion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -281,6 +283,7 @@ fun Modifier.dynamicArtworkShadow(
   isDarkSurface: Boolean = true,
 ): Modifier {
   val isPowerSaveMode = LocalIsPowerSaveMode.current
+  val reducedMotion = LocalReducedMotion.current
   val isAppInForeground = LocalIsAppInForeground.current
   if (isPowerSaveMode) return this
 
@@ -295,12 +298,10 @@ fun Modifier.dynamicArtworkShadow(
   val hasTint = tintColor != Color.Transparent && tintColor.alpha > 0f
   val targetTint = if (hasTint) tintColor.copy(alpha = 1f) else Color.Black
 
-  val motionSpecDp =
-    if (isAppInForeground) spring<Dp>(dampingRatio = 0.80f, stiffness = 320f) else snap()
-  val motionSpecFloat =
-    if (isAppInForeground) spring<Float>(dampingRatio = 0.80f, stiffness = 320f) else snap()
-  val tintSpec =
-    if (isAppInForeground) spring<Color>(dampingRatio = 0.92f, stiffness = 180f) else snap()
+  val shouldSnap = reducedMotion || !isAppInForeground
+  val motionSpecDp = MotionTokens.gentleDp(reducedMotion = shouldSnap)
+  val motionSpecFloat = MotionTokens.gentleFloat(reducedMotion = shouldSnap)
+  val tintSpec = MotionTokens.gentleColor(reducedMotion = shouldSnap)
 
   val animatedTint by
     animateColorAsState(
@@ -468,8 +469,9 @@ fun Modifier.pressDepth(
   shape: Shape = RoundedCornerShape(12.dp),
 ): Modifier {
   val isPowerSaveMode = LocalIsPowerSaveMode.current
+  val reducedMotion = LocalReducedMotion.current
   val isAppInForeground = LocalIsAppInForeground.current
-  if (isPowerSaveMode) return this
+  if (isPowerSaveMode || reducedMotion) return this
 
   val externalPressed =
     if (interactionSource != null) {
@@ -481,10 +483,8 @@ fun Modifier.pressDepth(
   var pointerPressed by remember { mutableStateOf(false) }
   val effectivePressed = isAppInForeground && (externalPressed || pointerPressed)
 
-  val springSpecFloat =
-    if (isAppInForeground) spring<Float>(dampingRatio = 0.68f, stiffness = 560f) else snap()
-  val springSpecDp =
-    if (isAppInForeground) spring<Dp>(dampingRatio = 0.72f, stiffness = 540f) else snap()
+  val springSpecFloat = MotionTokens.snappyFloat(reducedMotion = !isAppInForeground)
+  val springSpecDp = MotionTokens.snappyDp(reducedMotion = !isAppInForeground)
 
   val scale by
     animateFloatAsState(

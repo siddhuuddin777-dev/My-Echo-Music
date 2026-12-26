@@ -38,6 +38,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -143,6 +144,7 @@ import echo.music.iad1tya.ui.component.SongGridItem
 import echo.music.iad1tya.ui.component.SongListItem
 import echo.music.iad1tya.ui.component.YouTubeGridItem
 import echo.music.iad1tya.ui.component.YouTubeListItem
+import echo.music.iad1tya.ui.theme.motionEntrance
 import echo.music.iad1tya.ui.component.podcastHome
 import echo.music.iad1tya.ui.component.rememberEpisodesInProgress
 import echo.music.iad1tya.ui.component.shimmer.GridItemPlaceHolder
@@ -677,6 +679,23 @@ fun HomeScreen(
     )
   }
 
+  val ytGridItemAnimated: @Composable (Int, YTItem) -> Unit = { index, item ->
+    YouTubeGridItem(
+      item = item,
+      isActive = item.id in listOf(mediaMetadata?.album?.id, mediaMetadata?.id),
+      isPlaying = isPlaying,
+      coroutineScope = scope,
+      thumbnailRatio = 1f,
+      forceCrop = true,
+      modifier =
+        Modifier.motionEntrance(index = index, isScrolling = lazylistState.isScrollInProgress)
+          .combinedClickable(
+            onClick = { openYtItem(item) },
+            onLongClick = { showYtItemMenu(item) },
+          ),
+    )
+  }
+
   val isPodcastPage =
     selectedChip != null &&
       (selectedChip?.title?.contains("podcast", ignoreCase = true) == true ||
@@ -988,7 +1007,9 @@ fun HomeScreen(
                       )
                     }
                   }
-                  items(discoverItems, key = { it.id }) { item -> ytGridItem(item) }
+                  itemsIndexed(discoverItems, key = { _, it -> it.id }) { index, item ->
+                    ytGridItemAnimated(index, item)
+                  }
                 }
               }
             }
@@ -1248,11 +1269,11 @@ fun HomeScreen(
                           .asPaddingValues(),
                       modifier = Modifier.animateItem(),
                     ) {
-                      items(
+                      itemsIndexed(
                         items = accountPlaylists.distinctBy { it.id },
-                        key = { it.id },
-                      ) { item ->
-                        ytGridItem(item)
+                        key = { _, it -> it.id },
+                      ) { index, item ->
+                        ytGridItemAnimated(index, item)
                       }
                     }
                   }
@@ -1393,8 +1414,11 @@ fun HomeScreen(
                       WindowInsets.systemBars.only(WindowInsetsSides.Horizontal).asPaddingValues(),
                     modifier = Modifier.animateItem(),
                   ) {
-                    items(recommendation.items.distinctBy { it.id }, key = { it.id }) { item ->
-                      ytGridItem(item)
+                    itemsIndexed(
+                      recommendation.items.distinctBy { it.id },
+                      key = { _, it -> it.id },
+                    ) { index, item ->
+                      ytGridItemAnimated(index, item)
                     }
                   }
                 }
@@ -1560,8 +1584,11 @@ fun HomeScreen(
                           .asPaddingValues(),
                       modifier = Modifier.animateItem(),
                     ) {
-                      items(rawItems.distinctBy { it.id }, key = { it.id }) { item ->
-                        ytGridItem(item)
+                      itemsIndexed(
+                        rawItems.distinctBy { it.id },
+                        key = { _, it -> it.id },
+                      ) { index, item ->
+                        ytGridItemAnimated(index, item)
                       }
                     }
                   }

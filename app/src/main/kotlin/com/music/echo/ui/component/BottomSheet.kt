@@ -60,6 +60,7 @@ fun BottomSheet(
 ) {
   val density = LocalDensity.current
   val haptic = LocalHapticFeedback.current
+  state.reducedMotion = echo.music.iad1tya.ui.utils.LocalReducedMotion.current
 
   Box(
     modifier =
@@ -206,25 +207,32 @@ class BottomSheetState(
     coroutineScope.launch { animatable.animateTo(animatable.upperBound!!, animationSpec) }
   }
 
+  internal var reducedMotion: Boolean = false
+
   private fun collapse() {
-    collapse(spring(dampingRatio = 0.88f, stiffness = 420f))
+    collapse(echo.music.iad1tya.ui.theme.MotionTokens.fluidSheetDp(reducedMotion))
   }
 
   private fun expand() {
-    expand(spring(dampingRatio = 0.88f, stiffness = 420f))
+    expand(echo.music.iad1tya.ui.theme.MotionTokens.fluidSheetDp(reducedMotion))
   }
 
   fun collapseSoft() {
-    collapse(spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow))
+    collapse(echo.music.iad1tya.ui.theme.MotionTokens.fluidSheetDp(reducedMotion))
   }
 
   fun expandSoft() {
-    expand(spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMediumLow))
+    expand(echo.music.iad1tya.ui.theme.MotionTokens.fluidSheetDp(reducedMotion))
   }
 
   fun dismiss() {
     onAnchorChanged(dismissedAnchor)
-    coroutineScope.launch { animatable.animateTo(animatable.lowerBound!!) }
+    coroutineScope.launch {
+      animatable.animateTo(
+        animatable.lowerBound!!,
+        echo.music.iad1tya.ui.theme.MotionTokens.fluidSheetDp(reducedMotion),
+      )
+    }
   }
 
   suspend fun dismissAndWait() {

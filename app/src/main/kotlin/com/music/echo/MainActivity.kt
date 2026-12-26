@@ -1383,9 +1383,14 @@ class MainActivity : ComponentActivity() {
           if (lanSyncEnabled) lanSyncManager.start() else lanSyncManager.stop()
         }
 
+        val isSystemReducedMotion by
+          echo.music.iad1tya.ui.utils.rememberSystemReducedMotion()
+        val reducedMotion = isPowerSaveMode || isSystemReducedMotion
+
         CompositionLocalProvider(
           echo.music.iad1tya.ui.utils.LocalIsPowerSaveMode provides isPowerSaveMode,
           echo.music.iad1tya.ui.utils.LocalIsAppInForeground provides isAppInForeground,
+          echo.music.iad1tya.ui.utils.LocalReducedMotion provides reducedMotion,
           LocalHapticFeedback provides customHapticFeedback,
           LocalGlassEffectConfig provides glassEffectConfig,
           LocalAppBackdrop provides appBackdrop,
@@ -1897,6 +1902,7 @@ class MainActivity : ComponentActivity() {
                   aiHubContentDescription = stringResource(R.string.ai_lyrics_translation),
                 )
               }
+              val navSlidePx = with(LocalDensity.current) { echo.music.iad1tya.ui.theme.MotionTokens.NAV_SLIDE_DP.dp.roundToPx() }
               Box(Modifier.weight(1f)) {
                 NavHost(
                   navController = navController,
@@ -1913,15 +1919,12 @@ class MainActivity : ComponentActivity() {
                     val previousRouteIndex = navigationItems.indexOfFirst {
                       it.route == initialState.destination.route
                     }
-
-                    if (currentRouteIndex == -1 || currentRouteIndex > previousRouteIndex)
-                      slideInHorizontally(animationSpec = tween(400, easing = EmphasizedEasing)) {
-                        it / 8
-                      } + fadeIn(tween(400, easing = EmphasizedEasing))
-                    else
-                      slideInHorizontally(animationSpec = tween(400, easing = EmphasizedEasing)) {
-                        -it / 8
-                      } + fadeIn(tween(400, easing = EmphasizedEasing))
+                    val forward = currentRouteIndex == -1 || currentRouteIndex > previousRouteIndex
+                    echo.music.iad1tya.ui.theme.MotionTokens.navEnter(
+                      forward = forward,
+                      slidePx = navSlidePx,
+                      reducedMotion = reducedMotion,
+                    )
                   },
                   exitTransition = {
                     val currentRouteIndex = navigationItems.indexOfFirst {
@@ -1930,15 +1933,12 @@ class MainActivity : ComponentActivity() {
                     val targetRouteIndex = navigationItems.indexOfFirst {
                       it.route == targetState.destination.route
                     }
-
-                    if (targetRouteIndex == -1 || targetRouteIndex > currentRouteIndex)
-                      slideOutHorizontally(animationSpec = tween(400, easing = EmphasizedEasing)) {
-                        -it / 8
-                      } + fadeOut(tween(400, easing = EmphasizedEasing))
-                    else
-                      slideOutHorizontally(animationSpec = tween(400, easing = EmphasizedEasing)) {
-                        it / 8
-                      } + fadeOut(tween(400, easing = EmphasizedEasing))
+                    val forward = targetRouteIndex == -1 || targetRouteIndex > currentRouteIndex
+                    echo.music.iad1tya.ui.theme.MotionTokens.navExit(
+                      forward = forward,
+                      slidePx = navSlidePx,
+                      reducedMotion = reducedMotion,
+                    )
                   },
                   popEnterTransition = {
                     val currentRouteIndex = navigationItems.indexOfFirst {
@@ -1947,15 +1947,12 @@ class MainActivity : ComponentActivity() {
                     val previousRouteIndex = navigationItems.indexOfFirst {
                       it.route == initialState.destination.route
                     }
-
-                    if (previousRouteIndex != -1 && previousRouteIndex < currentRouteIndex)
-                      slideInHorizontally(animationSpec = tween(400, easing = EmphasizedEasing)) {
-                        it / 8
-                      } + fadeIn(tween(400, easing = EmphasizedEasing))
-                    else
-                      slideInHorizontally(animationSpec = tween(400, easing = EmphasizedEasing)) {
-                        -it / 8
-                      } + fadeIn(tween(400, easing = EmphasizedEasing))
+                    val forward = previousRouteIndex != -1 && previousRouteIndex < currentRouteIndex
+                    echo.music.iad1tya.ui.theme.MotionTokens.navEnter(
+                      forward = forward,
+                      slidePx = navSlidePx,
+                      reducedMotion = reducedMotion,
+                    )
                   },
                   popExitTransition = {
                     val currentRouteIndex = navigationItems.indexOfFirst {
@@ -1964,15 +1961,12 @@ class MainActivity : ComponentActivity() {
                     val targetRouteIndex = navigationItems.indexOfFirst {
                       it.route == targetState.destination.route
                     }
-
-                    if (currentRouteIndex != -1 && currentRouteIndex < targetRouteIndex)
-                      slideOutHorizontally(animationSpec = tween(400, easing = EmphasizedEasing)) {
-                        -it / 8
-                      } + fadeOut(tween(400, easing = EmphasizedEasing))
-                    else
-                      slideOutHorizontally(animationSpec = tween(400, easing = EmphasizedEasing)) {
-                        it / 8
-                      } + fadeOut(tween(400, easing = EmphasizedEasing))
+                    val forward = currentRouteIndex != -1 && currentRouteIndex < targetRouteIndex
+                    echo.music.iad1tya.ui.theme.MotionTokens.navExit(
+                      forward = forward,
+                      slidePx = navSlidePx,
+                      reducedMotion = reducedMotion,
+                    )
                   },
                   modifier =
                     Modifier.then(

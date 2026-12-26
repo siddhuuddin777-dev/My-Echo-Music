@@ -2626,9 +2626,8 @@ fun BottomSheetPlayer(
               animateDpAsState(
                 targetValue = if (isTrackActive) 10.dp else 5.dp,
                 animationSpec =
-                  spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessMedium,
+                  echo.music.iad1tya.ui.theme.MotionTokens.snappyDp(
+                    echo.music.iad1tya.ui.utils.LocalReducedMotion.current,
                   ),
                 label = "trackHeight",
               )
@@ -3321,28 +3320,38 @@ fun BottomSheetPlayer(
                       }
                     },
               ) {
-                Icon(
-                  painter =
-                    painterResource(
-                      if (isListenTogetherGuest) {
-                        if (isMuted) R.drawable.volume_off else R.drawable.volume_up
-                      } else {
-                        if (effectiveIsPlaying) R.drawable.pause else R.drawable.play
-                      },
-                    ),
-                  contentDescription =
-                    if (isListenTogetherGuest) {
-                      if (isMuted) stringResource(R.string.unmute)
-                      else stringResource(R.string.mute)
-                    } else {
-                      if (effectiveIsPlaying) stringResource(R.string.pause)
-                      else stringResource(R.string.play)
-                    },
-                  tint =
-                    if (wavyPlayPause && !isNothing && cookieIndent > 0f) iconButtonColor
-                    else controlTint,
-                  modifier = Modifier.size(if (showSeekButtons) 36.dp else 52.dp),
-                )
+                val playIconRes =
+                  if (isListenTogetherGuest) {
+                    if (isMuted) R.drawable.volume_off else R.drawable.volume_up
+                  } else {
+                    if (effectiveIsPlaying) R.drawable.pause else R.drawable.play
+                  }
+                val playContentDesc =
+                  if (isListenTogetherGuest) {
+                    if (isMuted) stringResource(R.string.unmute)
+                    else stringResource(R.string.mute)
+                  } else {
+                    if (effectiveIsPlaying) stringResource(R.string.pause)
+                    else stringResource(R.string.play)
+                  }
+                AnimatedContent(
+                  targetState = playIconRes,
+                  transitionSpec = {
+                    echo.music.iad1tya.ui.theme.MotionTokens.stateIconTransition(
+                      echo.music.iad1tya.ui.utils.LocalReducedMotion.current,
+                    )
+                  },
+                  label = "playerPlayPauseMorph",
+                ) { iconRes ->
+                  Icon(
+                    painter = painterResource(iconRes),
+                    contentDescription = playContentDesc,
+                    tint =
+                      if (wavyPlayPause && !isNothing && cookieIndent > 0f) iconButtonColor
+                      else controlTint,
+                    modifier = Modifier.size(if (showSeekButtons) 36.dp else 52.dp),
+                  )
+                }
               }
 
               if (showSeekButtons) {
@@ -3582,10 +3591,12 @@ fun BottomSheetPlayer(
                     if (isVolumeActive) dragVolume else animatedSystemVolume
                   }
 
+                val volumeReducedMotion = echo.music.iad1tya.ui.utils.LocalReducedMotion.current
                 val volumeTrackHeight by
                   animateDpAsState(
                     targetValue = if (isVolumeActive) 10.dp else 5.dp,
-                    animationSpec = spring(dampingRatio = 0.7f, stiffness = 600f),
+                    animationSpec =
+                      echo.music.iad1tya.ui.theme.MotionTokens.snappyDp(volumeReducedMotion),
                     label = "volumeTrackHeight",
                   )
                 var lastVolumeStep by remember { mutableStateOf(-1) }
@@ -3593,7 +3604,8 @@ fun BottomSheetPlayer(
                 val volumeIconScale by
                   animateFloatAsState(
                     targetValue = if (isVolumeActive) 1.15f else 1f,
-                    animationSpec = spring(dampingRatio = 0.7f, stiffness = 600f),
+                    animationSpec =
+                      echo.music.iad1tya.ui.theme.MotionTokens.snappyFloat(volumeReducedMotion),
                     label = "volumeIconScale",
                   )
 
