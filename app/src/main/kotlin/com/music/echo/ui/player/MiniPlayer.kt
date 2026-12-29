@@ -142,7 +142,6 @@ import echo.music.iad1tya.ui.theme.PlayerColorExtractor
 import echo.music.iad1tya.ui.theme.cyberpunk
 import echo.music.iad1tya.ui.theme.isCyberpunkTheme
 import echo.music.iad1tya.ui.theme.isNothingTheme
-import echo.music.iad1tya.ui.theme.luminousGlassSurface
 import echo.music.iad1tya.ui.theme.nothing
 import echo.music.iad1tya.utils.rememberEnumPreference
 import echo.music.iad1tya.utils.rememberPreference
@@ -246,20 +245,7 @@ fun MiniPlayer(
         else -> MaterialTheme.colorScheme.surfaceContainerHigh
       }
 
-    val miniPlayerSquircle = echo.music.iad1tya.ui.theme.ColorOS17Tokens.CardShape
-    val miniMediaMetadata = LocalPlayerConnection.current?.mediaMetadata?.collectAsState()?.value
-    val miniArtTintRaw by
-      rememberDominantArtworkColor(
-        artworkUrl = miniMediaMetadata?.thumbnailUrl,
-        fallbackColor = Color.Transparent,
-        enabled = !isNothing && !isCyberpunk,
-      )
-    val miniEdgeTint =
-      if (miniArtTintRaw != Color.Transparent) {
-        Color(echo.music.iad1tya.ui.theme.clampAmbientGlowRgb(miniArtTintRaw.toArgb(), 0.36f))
-      } else {
-        Color.Transparent
-      }
+    val miniPlayerSquircle = RoundedCornerShape(24.dp)
     val tabBarContentModifier =
       when {
         isCyberpunk ->
@@ -276,18 +262,11 @@ fun MiniPlayer(
               shape = miniPlayerSquircle,
               applyHighlight = false,
             )
-            .luminousGlassSurface(
-              shape = miniPlayerSquircle,
-              glassAlpha = echo.music.iad1tya.ui.theme.ColorOS17Tokens.GLASS_ALPHA_SUBTLE,
-              accentTint = miniEdgeTint,
-              clipContent = false,
-            )
+            .rimLightBorder(shape = miniPlayerSquircle)
         else ->
-          Modifier.luminousGlassSurface(
-            shape = miniPlayerSquircle,
-            glassAlpha = echo.music.iad1tya.ui.theme.ColorOS17Tokens.GLASS_ALPHA_CARD,
-            accentTint = miniEdgeTint,
-          )
+          Modifier.clip(miniPlayerSquircle)
+            .background(bgTint)
+            .rimLightBorder(shape = miniPlayerSquircle)
       }
 
     Box(

@@ -21,7 +21,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 
@@ -55,17 +54,6 @@ fun BottomSheetPage(
   val focusManager = LocalFocusManager.current
   val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
 
-  val isPowerSaveMode = echo.music.iad1tya.ui.utils.LocalIsPowerSaveMode.current
-  val isLightSheet = MaterialTheme.colorScheme.surface.luminance() > 0.5f
-  val resolvedBg =
-    when {
-      isPowerSaveMode ->
-        if (isLightSheet) Color(0xFFF2F2F7) else echo.music.iad1tya.ui.theme.ColorOS17Tokens.AmoledBase
-      isLightSheet -> echo.music.iad1tya.ui.theme.ColorOS17Tokens.LightSheetContainer
-      else -> echo.music.iad1tya.ui.theme.ColorOS17Tokens.DarkSheetContainer
-    }
-  val sheetShape = echo.music.iad1tya.ui.theme.ColorOS17Tokens.SheetShape
-
   AnimatedBottomSheet(
     isVisible = state.isVisible,
     onDismissRequest = {
@@ -73,30 +61,18 @@ fun BottomSheetPage(
       state.isVisible = false
     },
     sheetState = sheetState,
-    shape = sheetShape,
-    containerColor = resolvedBg,
+    containerColor = background,
     contentColor = MaterialTheme.colorScheme.onSurface,
     dragHandle = {
       Box(
         modifier =
           Modifier.padding(vertical = 12.dp)
-            .size(
-              width = echo.music.iad1tya.ui.theme.ColorOS17Tokens.DragHandleWidth,
-              height = echo.music.iad1tya.ui.theme.ColorOS17Tokens.DragHandleHeight,
-            )
-            .clip(echo.music.iad1tya.ui.theme.ColorOS17Tokens.PillShape)
-            .background(
-              if (isLightSheet) Color.Black.copy(alpha = 0.18f)
-              else Color.White.copy(alpha = 0.24f),
-            ),
+            .size(width = 32.dp, height = 4.dp)
+            .clip(RoundedCornerShape(2.dp))
+            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)),
       )
     },
-    modifier =
-      modifier.fillMaxHeight().rimLightBorder(
-        shape = sheetShape,
-        topAlpha = 0.14f,
-        bottomAlpha = 0.01f,
-      ),
+    modifier = modifier.fillMaxHeight(),
   ) {
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
       state.content(this)

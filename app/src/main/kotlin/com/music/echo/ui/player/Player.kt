@@ -238,25 +238,20 @@ import echo.music.iad1tya.ui.component.PlayerSliderTrack
 import echo.music.iad1tya.ui.component.ResizableIconButton
 import echo.music.iad1tya.ui.component.SquigglySlider
 import echo.music.iad1tya.ui.component.WavySlider
-import echo.music.iad1tya.ui.component.AquamorphicSeekBar
 import echo.music.iad1tya.ui.component.pressDepth
 import echo.music.iad1tya.ui.component.rememberBottomSheetState
-import echo.music.iad1tya.ui.component.rememberDominantArtworkColor
 import echo.music.iad1tya.ui.component.rimLightBorder
 import echo.music.iad1tya.ui.menu.OldPlayerMenu
 import echo.music.iad1tya.ui.menu.PlayerMenu
 import echo.music.iad1tya.ui.screens.settings.DarkMode
-import echo.music.iad1tya.ui.theme.ColorOS17Tokens
 import echo.music.iad1tya.ui.theme.NothingFonts
 import echo.music.iad1tya.ui.theme.NothingRed
 import echo.music.iad1tya.ui.theme.NothingTextStyles
 import echo.music.iad1tya.ui.theme.PlayerColorExtractor
 import echo.music.iad1tya.ui.theme.PlayerSliderColors
-import echo.music.iad1tya.ui.theme.clampAmbientGlowRgb
 import echo.music.iad1tya.ui.theme.cyberpunk
 import echo.music.iad1tya.ui.theme.isCyberpunkTheme
 import echo.music.iad1tya.ui.theme.isNothingTheme
-import echo.music.iad1tya.ui.theme.luminousGlassSurface
 import echo.music.iad1tya.ui.theme.nothing
 import echo.music.iad1tya.ui.utils.ShowMediaInfo
 import echo.music.iad1tya.ui.utils.ShowOffsetDialog
@@ -1295,29 +1290,17 @@ fun BottomSheetPlayer(
   val bottomSheetBackgroundColor =
     when {
       isNothing -> nothingTokens.canvas
-      isPowerSaveMode || isLocalMedia -> ColorOS17Tokens.AmoledBase
-      playerBackground == PlayerBackgroundStyle.APPLE_MUSIC ||
-        playerBackground == PlayerBackgroundStyle.LIVE_MESH ||
-        playerBackground == PlayerBackgroundStyle.LIQUID_GLASS -> ColorOS17Tokens.AmoledBase
+      isPowerSaveMode || isLocalMedia -> Color.Black
       playerBackground in
         listOf(
           PlayerBackgroundStyle.BLUR,
           PlayerBackgroundStyle.GRADIENT,
           PlayerBackgroundStyle.GLOW_ANIMATED,
+          PlayerBackgroundStyle.APPLE_MUSIC,
         ) -> MaterialTheme.colorScheme.surfaceContainer
-      else -> if (useBlackBackground) ColorOS17Tokens.AmoledBase else MaterialTheme.colorScheme.surfaceContainer
-    }
-
-  val playerDominantRaw by
-    rememberDominantArtworkColor(
-      artworkUrl = mediaMetadata?.thumbnailUrl,
-      fallbackColor = ColorOS17Tokens.LuminousAccent,
-      enabled = !isNothing && !isCyberpunk && !isPowerSaveMode,
-    )
-  val playerAmbientGlowColor =
-    remember(playerDominantRaw, isPowerSaveMode) {
-      if (isPowerSaveMode) Color.Transparent
-      else Color(clampAmbientGlowRgb(playerDominantRaw.toArgb(), maxLuminance = 0.34f))
+      playerBackground == PlayerBackgroundStyle.LIVE_MESH ||
+        playerBackground == PlayerBackgroundStyle.LIQUID_GLASS -> Color.Black
+      else -> if (useBlackBackground) Color.Black else MaterialTheme.colorScheme.surfaceContainer
     }
 
   val backgroundAlphaProvider = remember(state) { { state.progress.coerceIn(0f, 1f) } }
@@ -1331,20 +1314,6 @@ fun BottomSheetPlayer(
         mediaMetadata?.thumbnailUrl
           ?: playerConnection.player.currentMediaItem?.mediaMetadata?.artworkUri?.toString()
       Box(modifier = Modifier.fillMaxSize().background(bottomSheetBackgroundColor)) {
-        if (!isNothing && !isPowerSaveMode && playerAmbientGlowColor != Color.Transparent) {
-          Box(
-            modifier =
-              Modifier.fillMaxSize()
-                .graphicsLayer { alpha = backgroundAlphaProvider() * 0.55f }
-                .background(
-                  Brush.radialGradient(
-                    0.0f to playerAmbientGlowColor.copy(alpha = 0.55f),
-                    0.55f to playerAmbientGlowColor.copy(alpha = 0.16f),
-                    1.0f to Color.Transparent,
-                  ),
-                ),
-          )
-        }
         if (!isNothing && !isPowerSaveMode) {
           when (playerBackground) {
             PlayerBackgroundStyle.BLUR -> {
@@ -2533,7 +2502,7 @@ fun BottomSheetPlayer(
       } else {
         when (sliderStyle) {
           SliderStyle.DEFAULT -> {
-            AquamorphicSeekBar(
+            Slider(
               value = (sliderPosition ?: effectivePosition).toFloat(),
               valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
               onValueChange = {
@@ -2562,19 +2531,13 @@ fun BottomSheetPlayer(
                 }
               },
               enabled = !isListenTogetherGuest,
-              activeColor =
-                if (useNewPlayerDesign) textButtonColor else textButtonColor.copy(alpha = 0.85f),
-              accentGlowColor =
-                if (playerAmbientGlowColor != Color.Transparent) {
-                  androidx.compose.ui.graphics.lerp(
-                    playerAmbientGlowColor,
-                    Color.White,
-                    0.45f,
-                  )
-                } else {
-                  ColorOS17Tokens.LuminousAccent
-                },
-              inactiveColor = textButtonColor.copy(alpha = 0.18f),
+              colors =
+                PlayerSliderColors.getSliderColors(
+                  activeColor =
+                    if (useNewPlayerDesign) textButtonColor else textButtonColor.copy(alpha = 0.7f),
+                  playerBackground = playerBackground,
+                  useDarkTheme = useDarkTheme,
+                ),
               modifier = Modifier.padding(horizontal = PlayerHorizontalPadding),
             )
           }
@@ -3217,47 +3180,18 @@ fun BottomSheetPlayer(
                 label = "seekForwardScale",
               )
 
-            val mainButtonSize = if (showSeekButtons) 64.dp else 62.dp
-            val mainButtonWidth = if (showSeekButtons) 64.dp else 80.dp
-            val sideTransportSize = if (showSeekButtons) 50.dp else 52.dp
+            val mainButtonSize = if (showSeekButtons) 64.dp else 76.dp
+            val sideTransportSize = if (showSeekButtons) 50.dp else 60.dp
             val controlTint = if (isNothing) nothingTokens.textPrimary else TextBackgroundColor
-            val shuffleModeEnabled by playerConnection.shuffleModeEnabled.collectAsState()
-            val controlAccent =
-              if (playerAmbientGlowColor != Color.Transparent) {
-                androidx.compose.ui.graphics.lerp(playerAmbientGlowColor, Color.White, 0.50f)
-              } else {
-                ColorOS17Tokens.LuminousAccent
-              }
-            val transportReducedMotion = echo.music.iad1tya.ui.utils.LocalReducedMotion.current
 
             Row(
-              horizontalArrangement = Arrangement.SpaceEvenly,
+              horizontalArrangement =
+                if (showSeekButtons) Arrangement.SpaceEvenly else Arrangement.Center,
               verticalAlignment = Alignment.CenterVertically,
-              modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+              modifier =
+                Modifier.fillMaxWidth()
+                  .padding(horizontal = if (showSeekButtons) 8.dp else PlayerHorizontalPadding),
             ) {
-              if (!showSeekButtons) {
-                IconButton(
-                  onClick = {
-                    playerHaptics.performHapticFeedback(
-                      androidx.compose.ui.hapticfeedback.HapticFeedbackType.ToggleOn,
-                    )
-                    playerConnection.player.shuffleModeEnabled = !shuffleModeEnabled
-                  },
-                  enabled = !isListenTogetherGuest,
-                  modifier =
-                    Modifier.size(44.dp).pressDepth(pressedScale = 0.96f, shape = CircleShape),
-                ) {
-                  Icon(
-                    painter = painterResource(R.drawable.shuffle),
-                    contentDescription = stringResource(R.string.shuffle),
-                    tint =
-                      if (shuffleModeEnabled) controlAccent
-                      else controlTint.copy(alpha = 0.58f),
-                    modifier = Modifier.size(22.dp),
-                  )
-                }
-              }
-
               IconButton(
                 onClick = {
                   playerHaptics.performHapticFeedback(
@@ -3283,7 +3217,7 @@ fun BottomSheetPlayer(
                         if ((canSkipPrevious || isLanRemote) && !isListenTogetherGuest) 1f
                         else 0.35f,
                     ),
-                  modifier = Modifier.size(if (showSeekButtons) 30.dp else 34.dp),
+                  modifier = Modifier.size(if (showSeekButtons) 30.dp else 40.dp),
                 )
               }
 
@@ -3310,6 +3244,8 @@ fun BottomSheetPlayer(
                     modifier = Modifier.size(26.dp),
                   )
                 }
+              } else {
+                Spacer(modifier = Modifier.width(28.dp))
               }
 
               val cookieIndent by
@@ -3342,54 +3278,21 @@ fun BottomSheetPlayer(
                   0f
                 }
 
-              val playPillShape =
-                if (wavyPlayPause && !isNothing && cookieIndent > 0f) {
-                  WavyShape(9, cookieIndent, rotation)
-                } else {
-                  ColorOS17Tokens.PillShape
-                }
-              val playPillFill =
-                when {
-                  wavyPlayPause && !isNothing && cookieIndent > 0f -> textButtonColor
-                  isNothing -> Color.Transparent
-                  isPowerSaveMode -> Color.White
-                  else -> Color.White.copy(alpha = 0.94f)
-                }
-              val playPillIconTint =
-                when {
-                  wavyPlayPause && !isNothing && cookieIndent > 0f -> iconButtonColor
-                  isNothing -> controlTint
-                  else -> ColorOS17Tokens.AmoledBase
-                }
-
               Box(
                 contentAlignment = Alignment.Center,
                 modifier =
-                  Modifier.size(width = mainButtonWidth, height = mainButtonSize)
+                  Modifier.size(mainButtonSize)
                     .graphicsLayer {
                       scaleX = playPauseScale
                       scaleY = playPauseScale
-                      if (!isNothing && !isPowerSaveMode && effectiveIsPlaying && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                        shadowElevation = 18.dp.toPx()
-                        shape = playPillShape
-                        clip = false
-                        ambientShadowColor = controlAccent.copy(alpha = 0.45f)
-                        spotShadowColor = controlAccent.copy(alpha = 0.55f)
-                      }
                     }
                     .then(
-                      if (isNothing && effectiveIsPlaying) {
+                      if (wavyPlayPause && !isNothing && cookieIndent > 0f) {
+                        Modifier.clip(WavyShape(9, cookieIndent, rotation)).background(textButtonColor)
+                      } else if (isNothing && effectiveIsPlaying) {
                         Modifier.border(2.dp, NothingRed, CircleShape).clip(CircleShape)
-                      } else if (isNothing) {
-                        Modifier.border(1.dp, nothingTokens.border, CircleShape).clip(CircleShape)
                       } else {
-                        Modifier.clip(playPillShape)
-                          .background(playPillFill)
-                          .rimLightBorder(
-                            shape = playPillShape,
-                            topAlpha = 0.14f,
-                            bottomAlpha = 0.02f,
-                          )
+                        Modifier.clip(CircleShape)
                       },
                     )
                     .clickable(
@@ -3431,11 +3334,12 @@ fun BottomSheetPlayer(
                     if (effectiveIsPlaying) stringResource(R.string.pause)
                     else stringResource(R.string.play)
                   }
+                val playReducedMotion = echo.music.iad1tya.ui.utils.LocalReducedMotion.current
                 AnimatedContent(
                   targetState = playIconRes,
                   transitionSpec = {
                     echo.music.iad1tya.ui.theme.MotionTokens.stateIconTransition(
-                      transportReducedMotion,
+                      playReducedMotion,
                     )
                   },
                   label = "playerPlayPauseMorph",
@@ -3443,8 +3347,10 @@ fun BottomSheetPlayer(
                   Icon(
                     painter = painterResource(iconRes),
                     contentDescription = playContentDesc,
-                    tint = playPillIconTint,
-                    modifier = Modifier.size(34.dp),
+                    tint =
+                      if (wavyPlayPause && !isNothing && cookieIndent > 0f) iconButtonColor
+                      else controlTint,
+                    modifier = Modifier.size(if (showSeekButtons) 36.dp else 52.dp),
                   )
                 }
               }
@@ -3472,6 +3378,8 @@ fun BottomSheetPlayer(
                     modifier = Modifier.size(26.dp),
                   )
                 }
+              } else {
+                Spacer(modifier = Modifier.width(28.dp))
               }
 
               IconButton(
@@ -3497,51 +3405,8 @@ fun BottomSheetPlayer(
                       alpha =
                         if ((canSkipNext || isLanRemote) && !isListenTogetherGuest) 1f else 0.35f,
                     ),
-                  modifier = Modifier.size(if (showSeekButtons) 30.dp else 34.dp),
+                  modifier = Modifier.size(if (showSeekButtons) 30.dp else 40.dp),
                 )
-              }
-
-              if (!showSeekButtons) {
-                val repeatIconRes =
-                  when (repeatMode) {
-                    Player.REPEAT_MODE_ONE -> R.drawable.repeat_one
-                    else -> R.drawable.repeat
-                  }
-                IconButton(
-                  onClick = {
-                    playerHaptics.performHapticFeedback(
-                      androidx.compose.ui.hapticfeedback.HapticFeedbackType.ToggleOn,
-                    )
-                    playerConnection.player.repeatMode =
-                      when (repeatMode) {
-                        Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
-                        Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-                        else -> Player.REPEAT_MODE_OFF
-                      }
-                  },
-                  enabled = !isListenTogetherGuest,
-                  modifier =
-                    Modifier.size(44.dp).pressDepth(pressedScale = 0.96f, shape = CircleShape),
-                ) {
-                  AnimatedContent(
-                    targetState = repeatIconRes,
-                    transitionSpec = {
-                      echo.music.iad1tya.ui.theme.MotionTokens.stateIconTransition(
-                        transportReducedMotion,
-                      )
-                    },
-                    label = "playerRepeatMorph",
-                  ) { iconRes ->
-                    Icon(
-                      painter = painterResource(iconRes),
-                      contentDescription = stringResource(R.string.repeat),
-                      tint =
-                        if (repeatMode != Player.REPEAT_MODE_OFF) controlAccent
-                        else controlTint.copy(alpha = 0.58f),
-                      modifier = Modifier.size(22.dp),
-                    )
-                  }
-                }
               }
             }
           } else {
