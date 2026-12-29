@@ -100,7 +100,7 @@ class CrashHandler private constructor(private val applicationContext: Context) 
       StringWriter().apply { throwable.printStackTrace(PrintWriter(this)) }.toString()
 
     return buildString {
-      appendLine("Music Crash Report")
+      appendLine("echomusic Crash Report")
       appendLine("=".repeat(50))
       appendLine()
       appendLine("Manufacturer: ${Build.MANUFACTURER}")

@@ -34,7 +34,7 @@ object AiRecommendationHelper {
       .writeTimeout(30, TimeUnit.SECONDS)
       .build()
 
-  private const val PLAYLIST_NAME = "From your taste by Music"
+  private const val PLAYLIST_NAME = "From your taste by Echo Music"
 
   suspend fun generateRecommendations(context: Context, onLog: (suspend (String) -> Unit)? = null) =
     withContext(Dispatchers.IO) {
@@ -85,12 +85,7 @@ object AiRecommendationHelper {
           // Future Puter Implementation
           "[]"
         } else {
-          val apiKey =
-            SecureAiKeyStore.loadOrMigrate(
-              context,
-              aiProvider,
-              context.dataStore.get(OpenRouterApiKey, ""),
-            )
+          val apiKey = context.dataStore.get(OpenRouterApiKey, "")
           val baseUrl =
             context.dataStore.get(
               OpenRouterBaseUrlKey,

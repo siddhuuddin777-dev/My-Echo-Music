@@ -194,8 +194,6 @@ fun PlayerMenu(
       metadata.musicVideoType == MUSIC_VIDEO_TYPE_PODCAST_EPISODE ||
       metadata.artists.any { it.id?.startsWith(PODCAST_BROWSE_PREFIX) == true }
   }
-  val aiConfig = echo.music.iad1tya.ai.rememberAiRuntimeConfig()
-  var showAiMeaningSheet by remember { mutableStateOf(false) }
 
   val librarySong by database.song(mediaMetadata.id).collectAsState(initial = null)
   val coroutineScope = rememberCoroutineScope()
@@ -374,21 +372,6 @@ fun PlayerMenu(
         ),
       onDismiss = {
         showShareCardDialog = false
-        onDismiss()
-      },
-    )
-  }
-
-  if (showAiMeaningSheet && aiConfig.isConfigured) {
-    echo.music.iad1tya.ui.component.AiSongMeaningSheet(
-      isVisible = true,
-      config = aiConfig,
-      songId = mediaMetadata.id,
-      title = mediaMetadata.title,
-      artist = mediaMetadata.artists.joinToString { it.name },
-      album = mediaMetadata.album?.title,
-      onDismiss = {
-        showAiMeaningSheet = false
         onDismiss()
       },
     )
@@ -723,21 +706,6 @@ fun PlayerMenu(
                   },
                 ),
               )
-              if (aiConfig.isConfigured) {
-                add(
-                  Material3MenuItemData(
-                    title = { Text(text = "Song Meaning (AI)") },
-                    description = { Text(text = "Cached story, mood & themes") },
-                    icon = {
-                      echo.music.iad1tya.ui.theme.AiSparkleIcon(
-                        active = true,
-                        modifier = Modifier.size(20.dp),
-                      )
-                    },
-                    onClick = { showAiMeaningSheet = true },
-                  ),
-                )
-              }
             }
 
             val (queueLockedPref) = rememberPreference(QueueEditLockKey, defaultValue = false)

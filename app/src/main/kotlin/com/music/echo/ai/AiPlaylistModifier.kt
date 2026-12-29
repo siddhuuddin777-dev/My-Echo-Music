@@ -90,12 +90,7 @@ object AiPlaylistModifier {
           onLog("Puter is not implemented yet. Using dummy data.")
           "{}"
         } else {
-          val apiKey =
-            SecureAiKeyStore.loadOrMigrate(
-              context,
-              aiProvider,
-              context.dataStore.get(OpenRouterApiKey, ""),
-            )
+          val apiKey = context.dataStore.get(OpenRouterApiKey, "")
           val baseUrl =
             context.dataStore.get(
               OpenRouterBaseUrlKey,

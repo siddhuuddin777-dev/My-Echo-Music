@@ -282,7 +282,7 @@ internal fun WrappedShareEditor(
             )
             Spacer(Modifier.width(8.dp))
             Text(
-              "Saved to Pictures / Music",
+              "Saved to Pictures / Echo Music",
               style = bodyStyle(13.sp, 700),
               color = Color(0xFF111111),
             )

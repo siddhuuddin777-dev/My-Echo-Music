@@ -92,24 +92,9 @@ fun LyricsMenu(
   val context = LocalContext.current
   val database = LocalDatabase.current
 
-  val legacyOpenRouterApiKey by rememberPreference(OpenRouterApiKey, "")
-  val legacyDeeplApiKey by rememberPreference(DeeplApiKey, "")
+  val openRouterApiKey by rememberPreference(OpenRouterApiKey, "")
+  val deeplApiKey by rememberPreference(DeeplApiKey, "")
   val aiProvider by rememberPreference(AiProviderKey, "OpenRouter")
-  val aiKeyVersion by echo.music.iad1tya.ai.SecureAiKeyStore.keyVersion.collectAsState()
-  val openRouterApiKey =
-    remember(aiProvider, legacyOpenRouterApiKey, aiKeyVersion) {
-      if (aiProvider == "DeepL") ""
-      else
-        echo.music.iad1tya.ai.SecureAiKeyStore.loadOrMigrate(
-          context,
-          aiProvider,
-          legacyOpenRouterApiKey,
-        )
-    }
-  val deeplApiKey =
-    remember(legacyDeeplApiKey, aiKeyVersion) {
-      echo.music.iad1tya.ai.SecureAiKeyStore.loadOrMigrate(context, "DeepL", legacyDeeplApiKey)
-    }
   val translateLanguage by rememberPreference(TranslateLanguageKey, "en")
   val translateMode by rememberPreference(TranslateModeKey, "Literal")
   var autoTranslate by rememberPreference(AutoTranslateKey, false)

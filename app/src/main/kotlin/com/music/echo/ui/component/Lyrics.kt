@@ -243,29 +243,9 @@ fun Lyrics(
       lyricsStandardBlur
     }
 
-  val legacyOpenRouterApiKey by rememberPreference(OpenRouterApiKey, "")
-  val legacyDeeplApiKey by rememberPreference(DeeplApiKey, "")
+  val openRouterApiKey by rememberPreference(OpenRouterApiKey, "")
+  val deeplApiKey by rememberPreference(DeeplApiKey, "")
   val aiProvider by rememberPreference(AiProviderKey, "OpenRouter")
-  val aiKeyVersion by echo.music.iad1tya.ai.SecureAiKeyStore.keyVersion.collectAsState()
-  val aiKeyContext = androidx.compose.ui.platform.LocalContext.current
-  val openRouterApiKey =
-    remember(aiProvider, legacyOpenRouterApiKey, aiKeyVersion) {
-      if (aiProvider == "DeepL") ""
-      else
-        echo.music.iad1tya.ai.SecureAiKeyStore.loadOrMigrate(
-          aiKeyContext,
-          aiProvider,
-          legacyOpenRouterApiKey,
-        )
-    }
-  val deeplApiKey =
-    remember(legacyDeeplApiKey, aiKeyVersion) {
-      echo.music.iad1tya.ai.SecureAiKeyStore.loadOrMigrate(
-        aiKeyContext,
-        "DeepL",
-        legacyDeeplApiKey,
-      )
-    }
   val openRouterBaseUrl by
     rememberPreference(OpenRouterBaseUrlKey, "https://openrouter.ai/api/v1/chat/completions")
   val openRouterModel by rememberPreference(OpenRouterModelKey, "openrouter/free")
@@ -1741,7 +1721,7 @@ fun Lyrics(
                         ComposeToImage.saveBitmapAsFile(context, image, filename)
                         Toast.makeText(
                             context,
-                            "Saved to Pictures/Music",
+                            "Saved to Pictures/echomusic",
                             Toast.LENGTH_SHORT,
                           )
                           .show()
