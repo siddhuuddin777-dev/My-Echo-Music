@@ -296,7 +296,7 @@ fun Thumbnail(
   val playerBackground =
     if (isNothing || isCyberpunk || isPowerSaveMode) PlayerBackgroundStyle.DEFAULT
     else playerBackgroundPref
-  val thumbnailCornerRadius by rememberPreference(ThumbnailCornerRadiusKey, defaultValue = 7f)
+  val thumbnailCornerRadius by rememberPreference(ThumbnailCornerRadiusKey, defaultValue = 12f)
 
   val textBackgroundColor =
     when {

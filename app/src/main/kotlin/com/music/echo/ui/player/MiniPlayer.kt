@@ -142,6 +142,7 @@ import echo.music.iad1tya.ui.theme.PlayerColorExtractor
 import echo.music.iad1tya.ui.theme.cyberpunk
 import echo.music.iad1tya.ui.theme.isCyberpunkTheme
 import echo.music.iad1tya.ui.theme.isNothingTheme
+import echo.music.iad1tya.ui.theme.luminousGlassSurface
 import echo.music.iad1tya.ui.theme.nothing
 import echo.music.iad1tya.utils.rememberEnumPreference
 import echo.music.iad1tya.utils.rememberPreference
@@ -229,12 +230,7 @@ fun MiniPlayer(
     val pureBlack = if (isFollowTheme) globalPureBlack else pureBlackMini
 
     val glassConfig = LocalGlassEffectConfig.current
-    val useGlass =
-      !isNothing &&
-        !isCyberpunk &&
-        (miniPlayerBackground == PlayerBackgroundStyle.LIQUID_GLASS ||
-          glassConfig.isEnabledFor(GlassComponent.MINI_PLAYER)) &&
-        isGlassSupported()
+    val useGlass = false
 
     val bgTint =
       when {
@@ -245,28 +241,51 @@ fun MiniPlayer(
         else -> MaterialTheme.colorScheme.surfaceContainerHigh
       }
 
-    val miniPlayerSquircle = RoundedCornerShape(24.dp)
+    val miniPlayerSquircle = echo.music.iad1tya.ui.theme.ColorOS17Tokens.CardShape
+    val miniMediaMetadata = LocalPlayerConnection.current?.mediaMetadata?.collectAsState()?.value
+    val miniArtTintRaw by
+      rememberDominantArtworkColor(
+        artworkUrl = miniMediaMetadata?.thumbnailUrl,
+        fallbackColor = Color.Transparent,
+        enabled = !isNothing && !isCyberpunk,
+      )
+    val miniEdgeTint =
+      if (miniArtTintRaw != Color.Transparent) {
+        Color(echo.music.iad1tya.ui.theme.clampAmbientGlowRgb(miniArtTintRaw.toArgb(), 0.36f))
+      } else {
+        Color.Transparent
+      }
+    val miniBorderColor =
+      if (miniEdgeTint != Color.Transparent) {
+        androidx.compose.ui.graphics.lerp(
+          Color.White.copy(alpha = 0.10f),
+          miniEdgeTint.copy(alpha = 0.22f),
+          0.35f,
+        )
+      } else {
+        Color.White.copy(alpha = 0.10f)
+      }
+    val solidFill =
+      when {
+        isCyberpunk -> cyber.surface1
+        isNothing -> bgTint
+        pureBlack -> Color(0xFF121214)
+        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+      }
     val tabBarContentModifier =
       when {
         isCyberpunk ->
           Modifier.clip(cyber.cardShape)
-            .background(bgTint)
+            .background(solidFill)
             .border(1.dp, cyber.glowBorder, cyber.cardShape)
         isNothing ->
           Modifier.clip(miniPlayerSquircle)
-            .background(bgTint)
+            .background(solidFill)
             .border(1.dp, tokens.border, miniPlayerSquircle)
-        useGlass ->
-          Modifier.liquidGlass(
-              config = glassConfig,
-              shape = miniPlayerSquircle,
-              applyHighlight = false,
-            )
-            .rimLightBorder(shape = miniPlayerSquircle)
         else ->
           Modifier.clip(miniPlayerSquircle)
-            .background(bgTint)
-            .rimLightBorder(shape = miniPlayerSquircle)
+            .background(solidFill)
+            .border(1.dp, miniBorderColor, miniPlayerSquircle)
       }
 
     Box(
@@ -356,12 +375,7 @@ private fun NewMiniPlayer(
   val isCyberpunk = MaterialTheme.isCyberpunkTheme
   val cyber = MaterialTheme.cyberpunk
   val glassConfig = LocalGlassEffectConfig.current
-  val useGlass =
-    !isNothing &&
-      !isCyberpunk &&
-      (miniPlayerBackground == PlayerBackgroundStyle.LIQUID_GLASS ||
-        glassConfig.isEnabledFor(GlassComponent.MINI_PLAYER)) &&
-      isGlassSupported()
+  val useGlass = false
   val bgTint =
     when {
       isCyberpunk -> cyber.surface1
@@ -848,12 +862,7 @@ private fun LegacyMiniPlayer(progressState: ProgressState, modifier: Modifier = 
   val isCyberpunk = MaterialTheme.isCyberpunkTheme
   val cyber = MaterialTheme.cyberpunk
   val glassConfig = LocalGlassEffectConfig.current
-  val useGlass =
-    !isNothing &&
-      !isCyberpunk &&
-      (miniPlayerBackground == PlayerBackgroundStyle.LIQUID_GLASS ||
-        glassConfig.isEnabledFor(GlassComponent.MINI_PLAYER)) &&
-      isGlassSupported()
+  val useGlass = false
   val bgTint =
     when {
       isCyberpunk -> cyber.surface1

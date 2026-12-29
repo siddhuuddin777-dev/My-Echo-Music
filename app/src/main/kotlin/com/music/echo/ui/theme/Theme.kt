@@ -23,7 +23,7 @@ import echo.music.iad1tya.constants.AppFont
 import echo.music.iad1tya.constants.SelectedFontKey
 import echo.music.iad1tya.utils.rememberPreference
 
-val DefaultThemeColor = Color(0xFFFA2D48)
+val DefaultThemeColor = ColorOS17Tokens.LuminousAccent
 
 fun resolveAppFontFamily(selectedFontValue: String, customFontPathValue: String): FontFamily {
   return when (AppFont.fromValue(selectedFontValue)) {
@@ -47,7 +47,7 @@ fun resolveAppFontFamily(selectedFontValue: String, customFontPathValue: String)
   }
 }
 
-private fun appleMusicDarkColorScheme(): ColorScheme =
+private fun luminousGlassDarkColorScheme(): ColorScheme =
   androidx.compose.material3.darkColorScheme(
     primary = DefaultThemeColor,
     onPrimary = Color.White,
@@ -59,13 +59,13 @@ private fun appleMusicDarkColorScheme(): ColorScheme =
     onSecondaryContainer = Color.White,
     tertiary = DefaultThemeColor,
     onTertiary = Color.White,
-    background = Color.Black,
+    background = ColorOS17Tokens.AmoledBase,
     onBackground = Color.White,
-    surface = Color.Black,
+    surface = ColorOS17Tokens.AmoledBase,
     onSurface = Color.White,
     surfaceVariant = Color(0xFF1C1C1E),
     onSurfaceVariant = Color(0xFFAEAEB2),
-    surfaceContainerLowest = Color.Black,
+    surfaceContainerLowest = ColorOS17Tokens.AmoledBase,
     surfaceContainerLow = Color(0xFF0E0E10),
     surfaceContainer = Color(0xFF161618),
     surfaceContainerHigh = Color(0xFF1C1C1E),
@@ -76,9 +76,9 @@ private fun appleMusicDarkColorScheme(): ColorScheme =
     onError = Color.White,
   )
 
-private fun appleMusicLightColorScheme(): ColorScheme =
+private fun luminousGlassLightColorScheme(): ColorScheme =
   androidx.compose.material3.lightColorScheme(
-    primary = DefaultThemeColor,
+    primary = ColorOS17Tokens.LuminousAccentLight,
     onPrimary = Color.White,
     primaryContainer = DefaultThemeColor.copy(alpha = 0.14f),
     onPrimaryContainer = Color(0xFFB81D32),
@@ -139,7 +139,7 @@ fun echomusicTheme(
       remember(dynamicMono) { dynamicMono.toGrayscaleColorScheme() }
     } else if (themeColor == DefaultThemeColor) {
       remember(darkTheme) {
-        if (darkTheme) appleMusicDarkColorScheme() else appleMusicLightColorScheme()
+        if (darkTheme) luminousGlassDarkColorScheme() else luminousGlassLightColorScheme()
       }
     } else {
       rememberDynamicColorScheme(
@@ -191,11 +191,11 @@ fun echomusicTheme(
         isNothingTheme -> nothingShapes()
         else ->
           androidx.compose.material3.Shapes(
-            extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
-            small = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-            medium = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-            large = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-            extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+            extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+            small = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+            medium = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+            large = ColorOS17Tokens.CardShape,
+            extraLarge = ColorOS17Tokens.FloatingSheetShape,
           )
       }
     }

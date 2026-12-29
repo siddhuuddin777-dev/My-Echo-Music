@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -158,17 +159,22 @@ fun BottomSheetMenu(
   val tokens = MaterialTheme.nothing
   val isCyberpunk = MaterialTheme.isCyberpunkTheme
   val cyber = MaterialTheme.cyberpunk
+  val isPowerSaveMode = echo.music.iad1tya.ui.utils.LocalIsPowerSaveMode.current
+  val isLightSheet = MaterialTheme.colorScheme.surface.luminance() > 0.5f
   val resolvedBackground =
     when {
       isCyberpunk -> cyber.surface1
       isNothing -> tokens.surface1
-      else -> background
+      isPowerSaveMode ->
+        if (isLightSheet) Color(0xFFF2F2F7) else echo.music.iad1tya.ui.theme.ColorOS17Tokens.AmoledBase
+      isLightSheet -> echo.music.iad1tya.ui.theme.ColorOS17Tokens.LightSheetContainer
+      else -> echo.music.iad1tya.ui.theme.ColorOS17Tokens.DarkSheetContainer
     }
   val sheetShape =
     when {
       isCyberpunk -> CutCornerShape(topStart = 18.dp, topEnd = 18.dp)
       isNothing -> RoundedCornerShape(topStart = tokens.sheetRadius, topEnd = tokens.sheetRadius)
-      else -> BottomSheetDefaults.ExpandedShape
+      else -> echo.music.iad1tya.ui.theme.ColorOS17Tokens.SheetShape
     }
 
   AnimatedBottomSheet(
@@ -190,18 +196,31 @@ fun BottomSheetMenu(
       Box(
         modifier =
           Modifier.padding(vertical = 12.dp)
-            .size(width = 40.dp, height = 4.dp)
-            .clip(RoundedCornerShape(2.dp))
+            .size(
+              width = echo.music.iad1tya.ui.theme.ColorOS17Tokens.DragHandleWidth,
+              height = echo.music.iad1tya.ui.theme.ColorOS17Tokens.DragHandleHeight,
+            )
+            .clip(echo.music.iad1tya.ui.theme.ColorOS17Tokens.PillShape)
             .background(
               when {
                 isCyberpunk -> cyber.accentCyan.copy(alpha = 0.7f)
                 isNothing -> tokens.textMuted
-                else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                isLightSheet -> Color.Black.copy(alpha = 0.18f)
+                else -> Color.White.copy(alpha = 0.24f)
               },
             ),
       )
     },
-    modifier = modifier.fillMaxHeight(),
+    modifier =
+      modifier.fillMaxHeight().then(
+        if (!isNothing && !isCyberpunk) {
+          Modifier.rimLightBorder(
+            shape = sheetShape,
+            topAlpha = 0.14f,
+            bottomAlpha = 0.01f,
+          )
+        } else Modifier,
+      ),
   ) {
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) { state.content(this) }
   }

@@ -146,11 +146,13 @@ import echo.music.iad1tya.ui.menu.PlayerMenu
 import echo.music.iad1tya.ui.menu.QueueMenu
 import echo.music.iad1tya.ui.menu.SelectionMediaMetadataMenu
 import echo.music.iad1tya.ui.screens.CommentSheet
+import echo.music.iad1tya.ui.theme.ColorOS17Tokens
 import echo.music.iad1tya.ui.theme.NothingRed
 import echo.music.iad1tya.ui.theme.NothingTextStyles
 import echo.music.iad1tya.ui.theme.cyberpunk
 import echo.music.iad1tya.ui.theme.isCyberpunkTheme
 import echo.music.iad1tya.ui.theme.isNothingTheme
+import echo.music.iad1tya.ui.theme.luminousGlassSurface
 import echo.music.iad1tya.ui.theme.nothing
 import echo.music.iad1tya.ui.utils.ShowMediaInfo
 import echo.music.iad1tya.utils.listItemShape
@@ -452,13 +454,14 @@ fun Queue(
             else -> TextBackgroundColor.copy(alpha = 0.78f)
           }
 
-        val toggleShape = RoundedCornerShape(14.dp)
+        val toggleShape = ColorOS17Tokens.PillShape
+        val isPowerSaveMode = echo.music.iad1tya.ui.utils.LocalIsPowerSaveMode.current
         Row(
           horizontalArrangement = Arrangement.SpaceEvenly,
           verticalAlignment = Alignment.CenterVertically,
           modifier =
             Modifier.fillMaxWidth()
-              .padding(horizontal = 24.dp, vertical = 10.dp)
+              .padding(horizontal = 20.dp, vertical = 10.dp)
               .windowInsetsPadding(
                 WindowInsets.systemBars.only(
                   WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal,
@@ -469,7 +472,7 @@ fun Queue(
             Box(
               contentAlignment = Alignment.Center,
               modifier =
-                Modifier.size(46.dp)
+                Modifier.size(44.dp)
                   .pressDepth(pressedScale = 0.97f, shape = toggleShape)
                   .clip(toggleShape)
                   .background(if (showInlineLyrics) activeToggleBg else Color.Transparent)
@@ -477,8 +480,8 @@ fun Queue(
                     if (showInlineLyrics && !isNothing && !isCyberpunk) {
                       Modifier.rimLightBorder(
                         shape = toggleShape,
-                        topAlpha = 0.12f,
-                        bottomAlpha = 0.01f,
+                        topAlpha = 0.14f,
+                        bottomAlpha = 0.02f,
                       )
                     } else Modifier,
                   )
@@ -494,7 +497,7 @@ fun Queue(
                 painter = painterResource(id = R.drawable.lyrics),
                 contentDescription = stringResource(R.string.lyrics),
                 tint = if (showInlineLyrics) activeToggleFg else inactiveToggleFg,
-                modifier = Modifier.size(23.dp),
+                modifier = Modifier.size(22.dp),
               )
             }
           }
@@ -502,7 +505,26 @@ fun Queue(
           Box(
             contentAlignment = Alignment.Center,
             modifier =
-              Modifier.size(46.dp)
+              Modifier.size(44.dp)
+                .pressDepth(pressedScale = 0.97f, shape = toggleShape)
+                .clip(toggleShape)
+                .clickable {
+                  haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                  state.expandSoft()
+                },
+          ) {
+            Icon(
+              painter = painterResource(id = R.drawable.queue_music),
+              contentDescription = stringResource(R.string.queue),
+              tint = inactiveToggleFg,
+              modifier = Modifier.size(23.dp),
+            )
+          }
+
+          Box(
+            contentAlignment = Alignment.Center,
+            modifier =
+              Modifier.size(44.dp)
                 .pressDepth(pressedScale = 0.97f, shape = toggleShape)
                 .clip(toggleShape)
                 .clickable {
@@ -518,18 +540,51 @@ fun Queue(
                 ),
               contentDescription = null,
               tint = inactiveToggleFg,
-              modifier = Modifier.size(24.dp),
+              modifier = Modifier.size(23.dp),
             )
           }
 
           Box(
             contentAlignment = Alignment.Center,
             modifier =
-              Modifier.size(46.dp)
+              Modifier.size(44.dp)
+                .pressDepth(pressedScale = 0.97f, shape = toggleShape)
+                .clip(toggleShape)
+                .background(if (sleepTimerEnabled) activeToggleBg else Color.Transparent)
+                .then(
+                  if (sleepTimerEnabled && !isNothing && !isCyberpunk) {
+                    Modifier.rimLightBorder(
+                      shape = toggleShape,
+                      topAlpha = 0.14f,
+                      bottomAlpha = 0.02f,
+                    )
+                  } else Modifier,
+                )
+                .clickable {
+                  haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                  if (sleepTimerEnabled) {
+                    playerConnection.service.sleepTimer.clear()
+                  } else {
+                    showSleepTimerDialog = true
+                  }
+                },
+          ) {
+            Icon(
+              painter = painterResource(id = R.drawable.bedtime),
+              contentDescription = stringResource(R.string.sleep_timer),
+              tint = if (sleepTimerEnabled) activeToggleFg else inactiveToggleFg,
+              modifier = Modifier.size(22.dp),
+            )
+          }
+
+          Box(
+            contentAlignment = Alignment.Center,
+            modifier =
+              Modifier.size(44.dp)
                 .pressDepth(pressedScale = 0.97f, shape = toggleShape)
                 .clip(toggleShape)
                 .then(
-                  if (glyphEnabled) {
+                  if (glyphEnabled && !isPowerSaveMode) {
                     Modifier.graphicsLayer {
                       shadowElevation = 10.dp.toPx()
                       ambientShadowColor =
@@ -573,29 +628,10 @@ fun Queue(
               contentDescription = "Glyph Bar Visualizer",
               tint = if (glyphEnabled) Color.White else inactiveToggleFg,
               modifier =
-                Modifier.size(23.dp).graphicsLayer {
+                Modifier.size(22.dp).graphicsLayer {
                   scaleX = glyphIconScale
                   scaleY = glyphIconScale
                 },
-            )
-          }
-
-          Box(
-            contentAlignment = Alignment.Center,
-            modifier =
-              Modifier.size(46.dp)
-                .pressDepth(pressedScale = 0.97f, shape = toggleShape)
-                .clip(toggleShape)
-                .clickable {
-                  haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
-                  state.expandSoft()
-                },
-          ) {
-            Icon(
-              painter = painterResource(id = R.drawable.queue_music),
-              contentDescription = stringResource(R.string.queue),
-              tint = inactiveToggleFg,
-              modifier = Modifier.size(24.dp),
             )
           }
         }
@@ -892,10 +928,48 @@ fun Queue(
 
     val isNothing = MaterialTheme.isNothingTheme
     val nothingTokens = MaterialTheme.nothing
+    val isPowerSaveModeExpanded = echo.music.iad1tya.ui.utils.LocalIsPowerSaveMode.current
+    val queueSheetShape = echo.music.iad1tya.ui.theme.ColorOS17Tokens.SheetShape
+    val queueBgColor =
+      when {
+        isNothing -> nothingTokens.canvas
+        isPowerSaveModeExpanded -> echo.music.iad1tya.ui.theme.ColorOS17Tokens.AmoledBase
+        else -> echo.music.iad1tya.ui.theme.ColorOS17Tokens.DarkSheetContainer
+      }
     Column(
       modifier =
-        Modifier.fillMaxSize().background(if (isNothing) nothingTokens.canvas else background),
+        Modifier.fillMaxSize()
+          .clip(if (isNothing) RoundedCornerShape(0.dp) else queueSheetShape)
+          .background(queueBgColor)
+          .then(
+            if (!isNothing) {
+              Modifier.rimLightBorder(
+                shape = queueSheetShape,
+                topAlpha = 0.14f,
+                bottomAlpha = 0.01f,
+              )
+            } else Modifier,
+          ),
     ) {
+      if (!isNothing) {
+        Box(
+          contentAlignment = Alignment.Center,
+          modifier =
+            Modifier.fillMaxWidth()
+              .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top))
+              .padding(top = 10.dp, bottom = 4.dp),
+        ) {
+          Box(
+            modifier =
+              Modifier.size(
+                  width = echo.music.iad1tya.ui.theme.ColorOS17Tokens.DragHandleWidth,
+                  height = echo.music.iad1tya.ui.theme.ColorOS17Tokens.DragHandleHeight,
+                )
+                .clip(echo.music.iad1tya.ui.theme.ColorOS17Tokens.PillShape)
+                .background(Color.White.copy(alpha = 0.24f)),
+          )
+        }
+      }
       Column(
         modifier =
           Modifier.clickable(
@@ -903,7 +977,11 @@ fun Queue(
               interactionSource = remember { MutableInteractionSource() },
             ) {}
             .windowInsetsPadding(
-              WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+              if (isNothing) {
+                WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+              } else {
+                WindowInsets.systemBars.only(WindowInsetsSides.Horizontal)
+              },
             ),
       ) {
         val queueActionColors =
