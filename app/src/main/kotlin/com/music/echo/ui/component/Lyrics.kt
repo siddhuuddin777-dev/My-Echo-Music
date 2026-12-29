@@ -1721,7 +1721,7 @@ fun Lyrics(
                         ComposeToImage.saveBitmapAsFile(context, image, filename)
                         Toast.makeText(
                             context,
-                            "Saved to Pictures/echomusic",
+                            "Saved to Pictures/Music",
                             Toast.LENGTH_SHORT,
                           )
                           .show()

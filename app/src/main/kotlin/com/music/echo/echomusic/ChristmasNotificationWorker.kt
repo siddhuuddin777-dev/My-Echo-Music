@@ -115,7 +115,7 @@ class ChristmasNotificationWorker(
               CHANNEL_NAME,
               NotificationManager.IMPORTANCE_DEFAULT,
             )
-            .apply { description = "Holiday greetings and seasonal messages from Echo Music" }
+            .apply { description = "Holiday greetings and seasonal messages from Music" }
         nm.createNotificationChannel(channel)
       }
 
@@ -138,7 +138,7 @@ class ChristmasNotificationWorker(
         NotificationCompat.Builder(context, CHANNEL_ID)
           .setSmallIcon(R.drawable.ic_launcher_nobg)
           .setContentTitle("Merry Christmas! 🎄")
-          .setContentText("Wishing you a joyful holiday filled with great music — Echo Music")
+          .setContentText("Wishing you a joyful holiday filled with great music — Music")
           .setPriority(NotificationCompat.PRIORITY_DEFAULT)
           .setContentIntent(pending)
           .setAutoCancel(true)

@@ -113,7 +113,7 @@ fun TroubleshootScreen(
       FixStep("Clearing stale sign-in (Keep Data)"),
       FixStep("Disconnecting Spotify"),
       FixStep("Resetting playback resolver"),
-      FixStep("Restarting Echo Music"),
+      FixStep("Restarting Music"),
     )
   }
 
@@ -160,7 +160,7 @@ fun TroubleshootScreen(
       progress = 0.90f
 
       steps[4] = steps[4].copy(status = FixStepStatus.RUNNING)
-      statusText = "Restarting Echo Music..."
+      statusText = "Restarting Music..."
       delay(700)
       steps[4] = steps[4].copy(status = FixStepStatus.DONE)
       progress = 1f
