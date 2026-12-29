@@ -85,7 +85,12 @@ object AiRecommendationHelper {
           // Future Puter Implementation
           "[]"
         } else {
-          val apiKey = context.dataStore.get(OpenRouterApiKey, "")
+          val apiKey =
+            SecureAiKeyStore.loadOrMigrate(
+              context,
+              aiProvider,
+              context.dataStore.get(OpenRouterApiKey, ""),
+            )
           val baseUrl =
             context.dataStore.get(
               OpenRouterBaseUrlKey,

@@ -1,14 +1,22 @@
 package echo.music.iad1tya.ui.screens.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -21,19 +29,32 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import echo.music.iad1tya.LocalPlayerAwareWindowInsets
 import echo.music.iad1tya.R
+import echo.music.iad1tya.ai.AiEndpointProvider
+import echo.music.iad1tya.ai.AiRepository
+import echo.music.iad1tya.ai.AiRuntimeConfig
+import echo.music.iad1tya.ai.SecureAiKeyStore
 import echo.music.iad1tya.api.AimlApiPreset
 import echo.music.iad1tya.api.DeepLService
 import echo.music.iad1tya.api.KiloPreset
@@ -55,6 +76,14 @@ import echo.music.iad1tya.ui.component.EnumDialog
 import echo.music.iad1tya.ui.component.Material3SettingsGroup
 import echo.music.iad1tya.ui.component.Material3SettingsItem
 import echo.music.iad1tya.ui.component.TextFieldDialog
+import echo.music.iad1tya.ui.component.pressDepth
+import echo.music.iad1tya.ui.theme.AiSparkleIcon
+import echo.music.iad1tya.ui.theme.AiTransitionContent
+import echo.music.iad1tya.ui.theme.AiVisualTokens
+import echo.music.iad1tya.ui.theme.ColorOS17Tokens
+import echo.music.iad1tya.ui.theme.MotionTokens
+import echo.music.iad1tya.ui.theme.aiGlowBorder
+import echo.music.iad1tya.ui.theme.luminousGlassSurface
 import echo.music.iad1tya.utils.rememberPreference
 import kotlinx.coroutines.launch
 
@@ -67,9 +96,10 @@ fun AiSettings(
 ) {
   val context = androidx.compose.ui.platform.LocalContext.current
   val scrollState = androidx.compose.foundation.rememberScrollState()
+  val isLight = MaterialTheme.colorScheme.surface.luminance() > 0.5f
 
   var aiProvider by rememberPreference(AiProviderKey, "OpenRouter")
-  var openRouterApiKey by rememberPreference(OpenRouterApiKey, "")
+  var legacyOpenRouterApiKey by rememberPreference(OpenRouterApiKey, "")
   var openRouterBaseUrl by
     rememberPreference(OpenRouterBaseUrlKey, "https://openrouter.ai/api/v1/chat/completions")
   var openRouterModel by rememberPreference(OpenRouterModelKey, "openrouter/free")
@@ -79,13 +109,33 @@ fun AiSettings(
   var aiRecommendations by rememberPreference(AiRecommendationsKey, false)
   var createFromTasteDaily by
     rememberPreference(echo.music.iad1tya.constants.CreateFromTasteDailyKey, false)
-  var deeplApiKey by rememberPreference(DeeplApiKey, "")
+  var legacyDeeplApiKey by rememberPreference(DeeplApiKey, "")
   var deeplFormality by rememberPreference(DeeplFormalityKey, "default")
+
+  val keyVersion by SecureAiKeyStore.keyVersion.collectAsState()
+  val openRouterApiKey =
+    remember(aiProvider, legacyOpenRouterApiKey, keyVersion) {
+      if (aiProvider == "DeepL") ""
+      else SecureAiKeyStore.loadOrMigrate(context, aiProvider, legacyOpenRouterApiKey)
+    }
+  val deeplApiKey =
+    remember(legacyDeeplApiKey, keyVersion) {
+      SecureAiKeyStore.loadOrMigrate(context, "DeepL", legacyDeeplApiKey)
+    }
+  val isByokActive =
+    !KiloPreset.requiresApiKey(aiProvider) ||
+      (if (aiProvider == "DeepL") deeplApiKey.isNotBlank() else openRouterApiKey.isNotBlank())
 
   val coroutineScope = rememberCoroutineScope()
   var isTesting by rememberSaveable { mutableStateOf(false) }
   var testStatusMessage by rememberSaveable { mutableStateOf<String?>(null) }
   var testIsSuccess by rememberSaveable { mutableStateOf(false) }
+  var cachedEntriesCount by remember { mutableIntStateOf(0) }
+  var cacheRefreshTick by remember { mutableIntStateOf(0) }
+
+  LaunchedEffect(cacheRefreshTick) {
+    cachedEntriesCount = AiRepository.getInstance(context).cachedEntryCount()
+  }
 
   val aiProviders =
     mapOf(
@@ -364,17 +414,23 @@ fun AiSettings(
       onReset =
         if (openRouterApiKey.isNotEmpty()) {
           {
-            openRouterApiKey = ""
+            SecureAiKeyStore.clearKey(context, aiProvider)
+            legacyOpenRouterApiKey = ""
             LyricsTranslationHelper.cancelTranslation()
             LyricsTranslationHelper.resetStatus()
           }
         } else null,
       resetText = stringResource(R.string.remove),
       onDone = {
-        openRouterApiKey = it.trim()
-        if (it.isBlank()) {
+        val trimmed = it.trim()
+        if (trimmed.isBlank()) {
+          SecureAiKeyStore.clearKey(context, aiProvider)
+          legacyOpenRouterApiKey = ""
           LyricsTranslationHelper.cancelTranslation()
           LyricsTranslationHelper.resetStatus()
+        } else {
+          SecureAiKeyStore.saveKey(context, aiProvider, trimmed)
+          legacyOpenRouterApiKey = ""
         }
         showApiKeyDialog = false
       },
@@ -391,17 +447,23 @@ fun AiSettings(
       onReset =
         if (deeplApiKey.isNotEmpty()) {
           {
-            deeplApiKey = ""
+            SecureAiKeyStore.clearKey(context, "DeepL")
+            legacyDeeplApiKey = ""
             LyricsTranslationHelper.cancelTranslation()
             LyricsTranslationHelper.resetStatus()
           }
         } else null,
       resetText = stringResource(R.string.remove),
       onDone = {
-        deeplApiKey = it.trim()
-        if (it.isBlank()) {
+        val trimmed = it.trim()
+        if (trimmed.isBlank()) {
+          SecureAiKeyStore.clearKey(context, "DeepL")
+          legacyDeeplApiKey = ""
           LyricsTranslationHelper.cancelTranslation()
           LyricsTranslationHelper.resetStatus()
+        } else {
+          SecureAiKeyStore.saveKey(context, "DeepL", trimmed)
+          legacyDeeplApiKey = ""
         }
         showDeeplApiKeyDialog = false
       },
@@ -514,8 +576,124 @@ fun AiSettings(
 
     Spacer(modifier = Modifier.height(16.dp))
 
+    // Animated AI BYOK Hero Card
+    Column(
+      modifier =
+        Modifier.fillMaxWidth()
+          .luminousGlassSurface(
+            shape = ColorOS17Tokens.CardShape,
+            glassAlpha = ColorOS17Tokens.GLASS_ALPHA_ELEVATED,
+          )
+          .aiGlowBorder(
+            shape = ColorOS17Tokens.CardShape,
+            active = isByokActive,
+            strokeWidth = 1.25.dp,
+            glowAlpha = if (isByokActive) 0.24f else 0.0f,
+          )
+          .padding(18.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
+        Box(
+          modifier =
+            Modifier.size(42.dp)
+              .clip(RoundedCornerShape(13.dp))
+              .background(
+                if (isByokActive) AiVisualTokens.SoftIndigo.copy(alpha = 0.22f)
+                else if (isLight) Color.Black.copy(alpha = 0.06f)
+                else Color.White.copy(alpha = 0.08f),
+              ),
+          contentAlignment = Alignment.Center,
+        ) {
+          AiSparkleIcon(
+            active = isByokActive,
+            thinking = isTesting,
+            modifier = Modifier.size(22.dp),
+          )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+          Text(
+            text = if (isByokActive) "AI Layer Active" else "Optional AI Layer (BYOK)",
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onSurface,
+          )
+          Text(
+            text =
+              if (isByokActive) {
+                "$aiProvider · Encrypted on device"
+              } else {
+                "Add an OpenRouter or Gemini key to unlock Vibe Search & Song Meanings"
+              },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+      }
+
+      // Quick BYOK Provider Pills (all 17 providers remain available below)
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        AiEndpointProvider.entries.forEach { preset ->
+          val selected = aiProvider.equals(preset.id, ignoreCase = true)
+          Box(
+            modifier =
+              Modifier.weight(1f)
+                .pressDepth(
+                  pressedScale = MotionTokens.PRESS_SCALE_CONTROL,
+                  shape = ColorOS17Tokens.PillShape,
+                )
+                .clip(ColorOS17Tokens.PillShape)
+                .background(
+                  when {
+                    selected -> AiVisualTokens.SoftIndigo.copy(alpha = 0.28f)
+                    isLight -> Color.Black.copy(alpha = 0.05f)
+                    else -> Color.White.copy(alpha = 0.07f)
+                  },
+                )
+                .then(
+                  if (selected) {
+                    Modifier.aiGlowBorder(
+                      shape = ColorOS17Tokens.PillShape,
+                      active = true,
+                      strokeWidth = 1.dp,
+                      glowAlpha = 0.14f,
+                    )
+                  } else Modifier,
+                )
+                .clickable {
+                  aiProvider = preset.id
+                  openRouterBaseUrl = preset.defaultBaseUrl
+                  openRouterModel = preset.defaultModel
+                  testStatusMessage = null
+                }
+                .padding(vertical = 10.dp),
+            contentAlignment = Alignment.Center,
+          ) {
+            Text(
+              text = preset.displayName,
+              style =
+                MaterialTheme.typography.labelLarge.copy(
+                  fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                ),
+              color =
+                if (selected) AiVisualTokens.ElectricCyan
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+        }
+      }
+    }
+
+    Spacer(modifier = Modifier.height(16.dp))
+
     Material3SettingsGroup(
       scrollState = scrollState,
+      isAiGroup = isByokActive,
       title = stringResource(R.string.ai_provider),
       items =
         listOf(
@@ -567,7 +745,8 @@ fun AiSettings(
                 title = { Text("DeepL ${stringResource(R.string.ai_api_key)}") },
                 description = {
                   Text(
-                    if (deeplApiKey.isNotEmpty()) "•".repeat(minOf(deeplApiKey.length, 8))
+                    if (deeplApiKey.isNotEmpty())
+                      "${"•".repeat(minOf(deeplApiKey.length, 8))} · Encrypted"
                     else stringResource(R.string.not_set),
                   )
                 },
@@ -577,7 +756,8 @@ fun AiSettings(
                     {
                       IconButton(
                         onClick = {
-                          deeplApiKey = ""
+                          SecureAiKeyStore.clearKey(context, "DeepL")
+                          legacyDeeplApiKey = ""
                           LyricsTranslationHelper.cancelTranslation()
                           LyricsTranslationHelper.resetStatus()
                         },
@@ -627,7 +807,8 @@ fun AiSettings(
                   title = { Text(stringResource(R.string.ai_api_key)) },
                   description = {
                     Text(
-                      if (openRouterApiKey.isNotEmpty()) "•".repeat(minOf(openRouterApiKey.length, 8))
+                      if (openRouterApiKey.isNotEmpty())
+                        "${"•".repeat(minOf(openRouterApiKey.length, 8))} · Encrypted"
                       else stringResource(R.string.not_set),
                     )
                   },
@@ -637,7 +818,8 @@ fun AiSettings(
                       {
                         IconButton(
                           onClick = {
-                            openRouterApiKey = ""
+                            SecureAiKeyStore.clearKey(context, aiProvider)
+                            legacyOpenRouterApiKey = ""
                             LyricsTranslationHelper.cancelTranslation()
                             LyricsTranslationHelper.resetStatus()
                           },
@@ -678,20 +860,25 @@ fun AiSettings(
               icon = painterResource(R.drawable.network_node),
               title = { Text("Test Connection") },
               description = {
-                Text(
-                  when {
-                    isTesting -> "Testing connection..."
-                    testStatusMessage != null -> testStatusMessage!!
-                    else -> "Verify your provider, model, and API key"
-                  },
-                  color =
-                    when {
-                      testStatusMessage != null && testIsSuccess ->
-                        MaterialTheme.colorScheme.primary
-                      testStatusMessage != null && !testIsSuccess -> MaterialTheme.colorScheme.error
-                      else -> MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                )
+                AiTransitionContent(
+                  targetState =
+                    Triple(isTesting, testIsSuccess, testStatusMessage),
+                ) { (testing, success, msg) ->
+                  Text(
+                    text =
+                      when {
+                        testing -> "Testing connection (8s timeout)…"
+                        msg != null -> msg
+                        else -> "Verify your provider, model, and API key"
+                      },
+                    color =
+                      when {
+                        msg != null && success -> AiVisualTokens.ElectricCyan
+                        msg != null && !success -> MaterialTheme.colorScheme.error
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                      },
+                  )
+                }
               },
               trailingContent =
                 if (isTesting) {
@@ -699,6 +886,7 @@ fun AiSettings(
                     CircularProgressIndicator(
                       modifier = Modifier.size(20.dp),
                       strokeWidth = 2.dp,
+                      color = AiVisualTokens.ElectricCyan,
                     )
                   }
                 } else null,
@@ -749,19 +937,20 @@ fun AiSettings(
                         val effectiveApiKey =
                           if (aiProvider == KiloPreset.NAME) "" else openRouterApiKey
                         val res =
-                          OpenRouterService.testConnection(
-                            baseUrl = targetUrl,
-                            apiKey = effectiveApiKey,
-                            model = openRouterModel,
-                          )
+                          AiRepository.getInstance(context)
+                            .testConnection(
+                              AiRuntimeConfig(
+                                providerName = aiProvider,
+                                baseUrl = targetUrl,
+                                model = openRouterModel,
+                                apiKey = effectiveApiKey,
+                                targetLanguage = translateLanguage,
+                                translateMode = translateMode,
+                              ),
+                            )
                         isTesting = false
-                        if (res.isSuccess) {
-                          testIsSuccess = true
-                          testStatusMessage = "Connected successfully!"
-                        } else {
-                          testIsSuccess = false
-                          testStatusMessage = res.exceptionOrNull()?.message ?: "Connection failed"
-                        }
+                        testIsSuccess = res.success
+                        testStatusMessage = res.message
                       }
                     } catch (e: Exception) {
                       isTesting = false
@@ -774,6 +963,41 @@ fun AiSettings(
             ),
           )
         },
+    )
+
+    Spacer(modifier = Modifier.height(16.dp))
+
+    Material3SettingsGroup(
+      scrollState = scrollState,
+      title = "AI Cache",
+      items =
+        listOf(
+          Material3SettingsItem(
+            icon = painterResource(R.drawable.storage),
+            title = { Text("Clear AI Cache") },
+            description = {
+              Text(
+                if (cachedEntriesCount == 0) {
+                  "No cached meanings, translations, or mood queues"
+                } else {
+                  "$cachedEntriesCount cached entries stored locally in ai_cache.db"
+                },
+              )
+            },
+            onClick = {
+              coroutineScope.launch {
+                AiRepository.getInstance(context).clearCache()
+                cacheRefreshTick += 1
+                android.widget.Toast.makeText(
+                    context,
+                    "AI cache cleared",
+                    android.widget.Toast.LENGTH_SHORT,
+                  )
+                  .show()
+              }
+            },
+          ),
+        ),
     )
 
     Spacer(modifier = Modifier.height(16.dp))
@@ -866,5 +1090,15 @@ fun AiSettings(
         Icon(painterResource(R.drawable.arrow_back), contentDescription = null)
       }
     },
+    colors =
+      androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+        containerColor = Color.Transparent,
+        scrolledContainerColor =
+          if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
+            Color.White.copy(alpha = 0.85f)
+          } else {
+            ColorOS17Tokens.AmoledBase.copy(alpha = 0.88f)
+          },
+      ),
   )
 }

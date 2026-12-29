@@ -40,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -51,6 +52,7 @@ import androidx.navigation.NavController
 import com.music.innertube.utils.parseCookieString
 import echo.music.iad1tya.LocalPlayerAwareWindowInsets
 import echo.music.iad1tya.R
+import echo.music.iad1tya.ai.rememberAiRuntimeConfig
 import echo.music.iad1tya.constants.AccountEmailKey
 import echo.music.iad1tya.constants.AccountNameKey
 import echo.music.iad1tya.constants.InnerTubeCookieKey
@@ -58,14 +60,18 @@ import echo.music.iad1tya.echomusic.updater.getUpdateAvailableState
 import echo.music.iad1tya.ui.component.IconButton
 import echo.music.iad1tya.ui.component.Material3SettingsGroup
 import echo.music.iad1tya.ui.component.Material3SettingsItem
-import echo.music.iad1tya.ui.screens.Screens
 import echo.music.iad1tya.ui.component.cyberpunkNeonBorder
+import echo.music.iad1tya.ui.screens.Screens
+import echo.music.iad1tya.ui.theme.AiSparkleIcon
+import echo.music.iad1tya.ui.theme.ColorOS17Tokens
 import echo.music.iad1tya.ui.theme.CyberpunkTextStyles
 import echo.music.iad1tya.ui.theme.NothingRed
 import echo.music.iad1tya.ui.theme.NothingTextStyles
+import echo.music.iad1tya.ui.theme.aiGlowBorder
 import echo.music.iad1tya.ui.theme.cyberpunk
 import echo.music.iad1tya.ui.theme.isCyberpunkTheme
 import echo.music.iad1tya.ui.theme.isNothingTheme
+import echo.music.iad1tya.ui.theme.luminousGlassSurface
 import echo.music.iad1tya.ui.theme.nothing
 import echo.music.iad1tya.ui.utils.backToMain
 import echo.music.iad1tya.utils.rememberPreference
@@ -243,6 +249,7 @@ fun SettingsScreen(
     }
   }
 
+  val aiConfig = rememberAiRuntimeConfig()
   val personalizeItems = buildList {
     if (matches(appearanceText, appearanceDesc, "theme", "liquid glass", "font")) {
       add(
@@ -255,22 +262,43 @@ fun SettingsScreen(
         ),
       )
     }
-    if (matches(aiLyricsText, aiLyricsDesc)) {
+    if (matches(aiLyricsText, aiLyricsDesc, "ai", "openrouter", "gemini", "byok")) {
       add(
         Material3SettingsItem(
           isHighlighted = (highlightKey == aiLyricsText),
           customIcon = {
-            Text(
-              text = "Ai",
-              style = MaterialTheme.typography.titleMedium,
-              fontWeight = FontWeight.Bold,
-              color =
-                if (highlightKey == aiLyricsText) MaterialTheme.colorScheme.onSurface
-                else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Box(
+              modifier =
+                Modifier.size(36.dp)
+                  .clip(RoundedCornerShape(11.dp))
+                  .then(
+                    if (aiConfig.isConfigured) {
+                      Modifier.aiGlowBorder(
+                        shape = RoundedCornerShape(11.dp),
+                        active = true,
+                        strokeWidth = 1.dp,
+                        glowAlpha = 0.2f,
+                      )
+                    } else Modifier,
+                  ),
+              contentAlignment = Alignment.Center,
+            ) {
+              AiSparkleIcon(
+                active = aiConfig.isConfigured,
+                modifier = Modifier.size(20.dp),
+              )
+            }
           },
           title = { Text(aiLyricsText) },
-          description = { Text(aiLyricsDesc) },
+          description = {
+            Text(
+              if (aiConfig.isConfigured) {
+                "${aiConfig.providerName} · ${aiConfig.model}"
+              } else {
+                aiLyricsDesc
+              },
+            )
+          },
           onClick = { navController.navigate("settings/ai") },
         ),
       )
@@ -463,14 +491,33 @@ fun SettingsScreen(
         )
       }
     } else {
-      Text(
-        text = stringResource(R.string.settings),
-        style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.SemiBold),
-        color = MaterialTheme.colorScheme.onBackground,
-        modifier = Modifier.padding(start = 8.dp, top = 24.dp, bottom = 16.dp),
-      )
+      Column(modifier = Modifier.padding(start = 6.dp, top = 24.dp, bottom = 14.dp)) {
+        Text(
+          text = stringResource(R.string.settings),
+          style =
+            MaterialTheme.typography.displaySmall.copy(
+              fontWeight = FontWeight.Bold,
+              letterSpacing = (-0.6).sp,
+            ),
+          color = MaterialTheme.colorScheme.onBackground,
+        )
+        if (searchQuery.isEmpty()) {
+          Spacer(modifier = Modifier.height(2.dp))
+          Text(
+            text =
+              if (aiConfig.isConfigured) {
+                "Music · AI Ready (${aiConfig.providerName})"
+              } else {
+                "Music · Preferences & Audio"
+              },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+      }
     }
 
+    val isLightSettings = MaterialTheme.colorScheme.surface.luminance() > 0.5f
     TextField(
       value = searchQuery,
       onValueChange = { searchQuery = it },
@@ -510,7 +557,7 @@ fun SettingsScreen(
         when {
           isCyberpunk -> cyber.cardShape
           isNothing -> CircleShape
-          else -> RoundedCornerShape(28.dp)
+          else -> ColorOS17Tokens.PillShape
         },
       colors =
         TextFieldDefaults.colors(
@@ -518,13 +565,13 @@ fun SettingsScreen(
             when {
               isCyberpunk -> cyber.surface2
               isNothing -> tokens.surface2
-              else -> TextFieldDefaults.colors().focusedContainerColor
+              else -> Color.Transparent
             },
           unfocusedContainerColor =
             when {
               isCyberpunk -> cyber.surface1
               isNothing -> tokens.surface1
-              else -> TextFieldDefaults.colors().unfocusedContainerColor
+              else -> Color.Transparent
             },
           focusedIndicatorColor = Color.Transparent,
           unfocusedIndicatorColor = Color.Transparent,
@@ -537,7 +584,11 @@ fun SettingsScreen(
             when {
               isCyberpunk -> Modifier.cyberpunkNeonBorder(cyber.cardShape, highlighted = true)
               isNothing -> Modifier.border(1.dp, tokens.border, CircleShape)
-              else -> Modifier
+              else ->
+                Modifier.luminousGlassSurface(
+                  shape = ColorOS17Tokens.PillShape,
+                  glassAlpha = ColorOS17Tokens.GLASS_ALPHA_ELEVATED,
+                )
             }
           ),
     )
@@ -559,7 +610,7 @@ fun SettingsScreen(
               when {
                 isCyberpunk -> cyber.pillShape
                 isNothing -> CircleShape
-                else -> FilterChipDefaults.shape
+                else -> ColorOS17Tokens.PillShape
               },
             border =
               when {
@@ -567,7 +618,13 @@ fun SettingsScreen(
                   BorderStroke(1.dp, if (isSelected) cyber.accentCyan else cyber.border)
                 isNothing ->
                   BorderStroke(1.dp, if (isSelected) tokens.textPrimary else tokens.border)
-                else -> FilterChipDefaults.filterChipBorder(enabled = true, selected = isSelected)
+                else ->
+                  BorderStroke(
+                    1.dp,
+                    if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+                    else if (isLightSettings) Color.Black.copy(alpha = 0.08f)
+                    else Color.White.copy(alpha = 0.12f),
+                  )
               },
             colors =
               when {
@@ -585,7 +642,16 @@ fun SettingsScreen(
                     selectedContainerColor = tokens.textPrimary,
                     selectedLabelColor = tokens.canvas,
                   )
-                else -> FilterChipDefaults.filterChipColors()
+                else ->
+                  FilterChipDefaults.filterChipColors(
+                    containerColor =
+                      if (isLightSettings) Color.Black.copy(alpha = 0.04f)
+                      else Color.White.copy(alpha = 0.06f),
+                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    selectedContainerColor =
+                      MaterialTheme.colorScheme.primary.copy(alpha = if (isLightSettings) 0.14f else 0.22f),
+                    selectedLabelColor = MaterialTheme.colorScheme.primary,
+                  )
               },
             label = {
               Text(
@@ -595,7 +661,7 @@ fun SettingsScreen(
                   when {
                     isCyberpunk -> CyberpunkTextStyles.monoBadge.copy(fontSize = 11.sp)
                     isNothing -> NothingTextStyles.monoBadge.copy(fontSize = 11.sp)
-                    else -> MaterialTheme.typography.labelLarge
+                    else -> MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium)
                   },
               )
             },
@@ -743,13 +809,23 @@ fun SettingsScreen(
       }
     },
     colors =
-      if (isNothing) {
-        TopAppBarDefaults.topAppBarColors(
-          containerColor = tokens.canvas,
-          scrolledContainerColor = tokens.canvas,
-        )
-      } else {
-        TopAppBarDefaults.topAppBarColors()
+      when {
+        isNothing ->
+          TopAppBarDefaults.topAppBarColors(
+            containerColor = tokens.canvas,
+            scrolledContainerColor = tokens.canvas,
+          )
+        isCyberpunk -> TopAppBarDefaults.topAppBarColors()
+        else ->
+          TopAppBarDefaults.topAppBarColors(
+            containerColor = Color.Transparent,
+            scrolledContainerColor =
+              if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
+                Color.White.copy(alpha = 0.85f)
+              } else {
+                ColorOS17Tokens.AmoledBase.copy(alpha = 0.88f)
+              },
+          )
       },
     scrollBehavior = scrollBehavior,
   )

@@ -89,9 +89,16 @@ import echo.music.iad1tya.constants.SearchSource
 import echo.music.iad1tya.constants.SearchSourceKey
 import echo.music.iad1tya.db.entities.SearchHistory
 import echo.music.iad1tya.playback.queues.YouTubeQueue
+import echo.music.iad1tya.ui.component.AiVibeSearchSheet
+import echo.music.iad1tya.ui.component.pressDepth
+import echo.music.iad1tya.ui.theme.AiSparkleIcon
+import echo.music.iad1tya.ui.theme.ColorOS17Tokens
+import echo.music.iad1tya.ui.theme.MotionTokens
 import echo.music.iad1tya.ui.theme.NothingRed
 import echo.music.iad1tya.ui.theme.NothingTextStyles
+import echo.music.iad1tya.ui.theme.aiGlowBorder
 import echo.music.iad1tya.ui.theme.isNothingTheme
+import echo.music.iad1tya.ui.theme.luminousGlassSurface
 import echo.music.iad1tya.ui.theme.nothing
 import echo.music.iad1tya.utils.rememberEnumPreference
 import echo.music.iad1tya.utils.rememberPreference
@@ -130,6 +137,8 @@ fun SearchScreen(
 
   var searchActive by rememberSaveable { mutableStateOf(false) }
   var showSearchContent by remember { mutableStateOf(false) }
+  val aiConfig = echo.music.iad1tya.ai.rememberAiRuntimeConfig()
+  var showAiVibeSheet by rememberSaveable { mutableStateOf(false) }
 
   val speechRecognizerLauncher =
     rememberLauncherForActivityResult(
@@ -247,28 +256,71 @@ fun SearchScreen(
                     letterSpacing = (-0.6).sp,
                   ),
               color = if (isNothing) tokens.textPrimary else MaterialTheme.colorScheme.onBackground,
+              modifier = Modifier.weight(1f),
             )
+            if (aiConfig.isConfigured) {
+              Row(
+                modifier =
+                  Modifier.pressDepth(
+                      pressedScale = MotionTokens.PRESS_SCALE_CONTROL,
+                      shape = ColorOS17Tokens.PillShape,
+                    )
+                    .luminousGlassSurface(
+                      shape = ColorOS17Tokens.PillShape,
+                      glassAlpha = ColorOS17Tokens.GLASS_ALPHA_ELEVATED,
+                    )
+                    .aiGlowBorder(
+                      shape = ColorOS17Tokens.PillShape,
+                      active = true,
+                      strokeWidth = 1.dp,
+                      glowAlpha = 0.22f,
+                    )
+                    .clickable { showAiVibeSheet = true }
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+              ) {
+                AiSparkleIcon(active = true, modifier = Modifier.size(16.dp))
+                Text(
+                  text = "Vibe",
+                  style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                  color = MaterialTheme.colorScheme.onBackground,
+                )
+              }
+            }
           }
         }
 
-        // Apple Music Rounded Search Bar
-        val searchShape = if (isNothing) CircleShape else RoundedCornerShape(14.dp)
+        // ColorOS 17 Luminous Glass Pill Search Bar
+        val searchShape = if (isNothing) CircleShape else ColorOS17Tokens.PillShape
         Box(
           modifier =
             Modifier.fillMaxWidth()
               .padding(horizontal = 16.dp)
               .padding(top = if (searchActive) 10.dp else 0.dp, bottom = 12.dp)
               .height(48.dp)
-              .clip(searchShape)
-              .background(
-                when {
-                  isNothing -> tokens.surface2
-                  pureBlack -> Color.White.copy(alpha = 0.12f)
-                  else -> MaterialTheme.colorScheme.surfaceContainerHigh
-                },
-              )
               .then(
-                if (isNothing) Modifier.border(1.dp, tokens.border, searchShape) else Modifier,
+                when {
+                  isNothing ->
+                    Modifier.clip(searchShape)
+                      .background(tokens.surface2)
+                      .border(1.dp, tokens.border, searchShape)
+                  else ->
+                    Modifier.luminousGlassSurface(
+                        shape = searchShape,
+                        glassAlpha = ColorOS17Tokens.GLASS_ALPHA_ELEVATED,
+                      )
+                      .then(
+                        if (searchActive && aiConfig.isConfigured) {
+                          Modifier.aiGlowBorder(
+                            shape = searchShape,
+                            active = true,
+                            strokeWidth = 1.dp,
+                            glowAlpha = 0.16f,
+                          )
+                        } else Modifier,
+                      )
+                },
               )
               .clickable {
                 if (!searchActive) {
@@ -551,6 +603,14 @@ fun SearchScreen(
     }
 
     onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+  }
+
+  if (showAiVibeSheet && aiConfig.isConfigured) {
+    AiVibeSearchSheet(
+      isVisible = true,
+      config = aiConfig,
+      onDismiss = { showAiVibeSheet = false },
+    )
   }
 }
 
