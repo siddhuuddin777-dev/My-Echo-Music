@@ -2,9 +2,15 @@
 package echo.music.iad1tya.ui.player
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -40,13 +46,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import echo.music.iad1tya.ui.theme.ColorOS17Tokens
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -71,8 +75,6 @@ import echo.music.iad1tya.constants.SwipeSensitivityKey
 import echo.music.iad1tya.constants.SwipeThumbnailKey
 import echo.music.iad1tya.extensions.togglePlayPause
 import echo.music.iad1tya.ui.component.NothingCircularProgressArtwork
-import echo.music.iad1tya.ui.component.dynamicArtworkShadow
-import echo.music.iad1tya.ui.component.rememberDominantArtworkColor
 import echo.music.iad1tya.ui.theme.NothingTextStyles
 import echo.music.iad1tya.ui.theme.isNothingTheme
 import echo.music.iad1tya.ui.theme.nothing
@@ -126,7 +128,7 @@ fun FloatingMiniPlayer(
   var dragStartTime by remember { mutableLongStateOf(0L) }
   var totalDragDistance by remember { mutableFloatStateOf(0f) }
   val animationSpec = remember {
-    spring<Float>(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)
+    spring<Float>(dampingRatio = 1f, stiffness = Spring.StiffnessMedium)
   }
   val autoSwipeThreshold =
     remember(swipeSensitivity) {
@@ -171,18 +173,11 @@ fun FloatingMiniPlayer(
     animateFloatAsState(
       targetValue = if (!reducedMotion && isAppInForeground && isPressed) 0.97f else 1f,
       animationSpec =
-        echo.music.iad1tya.ui.theme.MotionTokens.snappyFloat(
-          reducedMotion = reducedMotion || !isAppInForeground,
-        ),
+        if (reducedMotion || !isAppInForeground) snap()
+        else tween(durationMillis = 110, easing = FastOutSlowInEasing),
       label = "accessoryPressScale",
     )
 
-  val hairlineDominantColor by
-    rememberDominantArtworkColor(
-      artworkUrl = resolvedArtwork,
-      fallbackColor = ColorOS17Tokens.LuminousAccent,
-      enabled = !MaterialTheme.isNothingTheme,
-    )
   var hairlinePolledProgress by remember(mediaMetadata?.id) { mutableFloatStateOf(0f) }
   LaunchedEffect(progress, isPlaying, isAppInForeground, isPowerSaveMode, mediaMetadata?.id) {
     if (progress != null) return@LaunchedEffect
@@ -204,7 +199,7 @@ fun FloatingMiniPlayer(
     if (isPowerSaveMode) {
       effectiveContentColor.copy(alpha = 0.7f)
     } else {
-      lerp(hairlineDominantColor, Color.White, 0.35f).copy(alpha = 0.85f)
+      ColorOS17Tokens.LuminousAccent
     }
   val showHairline = !MaterialTheme.isNothingTheme && !isInline
 
@@ -224,22 +219,19 @@ fun FloatingMiniPlayer(
           drawContent()
           if (showHairline) {
             val h = 2.dp.toPx()
-            val inset = 16.dp.toPx()
+            val inset = 20.dp.toPx()
             val trackW = (size.width - inset * 2f).coerceAtLeast(0f)
-            val y = size.height - h - 1.dp.toPx()
-            val corner = CornerRadius(h * 0.5f, h * 0.5f)
-            drawRoundRect(
-              color = effectiveContentColor.copy(alpha = 0.12f),
+            val y = size.height - h - 0.5.dp.toPx()
+            drawRect(
+              color = effectiveContentColor.copy(alpha = 0.14f),
               topLeft = Offset(inset, y),
               size = Size(trackW, h),
-              cornerRadius = corner,
             )
             if (hairlineProgress > 0.002f) {
-              drawRoundRect(
+              drawRect(
                 color = hairlineColor,
                 topLeft = Offset(inset, y),
                 size = Size(trackW * hairlineProgress, h),
-                cornerRadius = corner,
               )
             }
           }
@@ -357,14 +349,7 @@ fun FloatingMiniPlayer(
               .crossfade(if (reducedMotion) 0 else 200)
               .build()
           }
-        val dominantArtColor by
-          rememberDominantArtworkColor(
-            artworkUrl = resolvedArtwork,
-            fallbackColor = Color.Transparent,
-            enabled = !isNothing,
-          )
         val miniArtShape = if (isNothing) CircleShape else RoundedCornerShape(artCornerRadius)
-        val isDarkSurface = MaterialTheme.colorScheme.surface.luminance() <= 0.5f
         AsyncImage(
           model = artworkRequest,
           placeholder = painterResource(R.drawable.music_note),
@@ -374,19 +359,6 @@ fun FloatingMiniPlayer(
           contentScale = ContentScale.Crop,
           modifier =
             Modifier.size(artSize)
-              .then(
-                if (!isNothing) {
-                  Modifier.dynamicArtworkShadow(
-                    tintColor = dominantArtColor,
-                    isPlaying = isPlaying,
-                    shape = miniArtShape,
-                    isMini = true,
-                    isDarkSurface = isDarkSurface,
-                  )
-                } else {
-                  Modifier
-                },
-              )
               .clip(miniArtShape)
               .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
         )
@@ -483,7 +455,12 @@ fun FloatingMiniPlayer(
           androidx.compose.animation.AnimatedContent(
             targetState = isPlaying,
             transitionSpec = {
-              echo.music.iad1tya.ui.theme.MotionTokens.stateIconTransition(reducedMotion)
+              if (reducedMotion) {
+                fadeIn(snap()) togetherWith fadeOut(snap())
+              } else {
+                fadeIn(tween(durationMillis = 120, easing = FastOutSlowInEasing)) togetherWith
+                  fadeOut(tween(durationMillis = 90, easing = FastOutSlowInEasing))
+              }
             },
             label = "floatingMiniNothingPlayPause",
           ) { playing ->
@@ -523,7 +500,12 @@ fun FloatingMiniPlayer(
           androidx.compose.animation.AnimatedContent(
             targetState = isPlaying,
             transitionSpec = {
-              echo.music.iad1tya.ui.theme.MotionTokens.stateIconTransition(reducedMotion)
+              if (reducedMotion) {
+                fadeIn(snap()) togetherWith fadeOut(snap())
+              } else {
+                fadeIn(tween(durationMillis = 120, easing = FastOutSlowInEasing)) togetherWith
+                  fadeOut(tween(durationMillis = 90, easing = FastOutSlowInEasing))
+              }
             },
             label = "floatingMiniPlayPause",
           ) { playing ->

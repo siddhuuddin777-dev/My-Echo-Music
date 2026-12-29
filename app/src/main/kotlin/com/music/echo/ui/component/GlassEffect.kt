@@ -3,6 +3,7 @@ package echo.music.iad1tya.ui.component
 
 import android.os.Build
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -201,4 +202,65 @@ fun Modifier.liquidGlass(
     },
     backdropScale = resolutionScale,
   )
+}
+
+/** Default blur radius (dp) for pure frosted surfaces (Android 12+ RenderEffect). */
+internal const val PURE_FROST_BLUR_DP = 28f
+
+/** ~72% opacity #0E0E0E dark tint over the blurred backdrop so text and icons stay razor-sharp. */
+internal val PureFrostTintDark = Color(0xB80E0E0E)
+internal val PureFrostTintLight = Color(0xCCF2F2F7)
+
+/** Ultra-minimal flat 0.5dp hairline borders (no top specular shine or white edge glare). */
+internal val PureFrostHairlineDark = Color(0x1AFFFFFF)
+internal val PureFrostHairlineLight = Color(0x14000000)
+
+/** Solid flat fallback when Battery Saver is active or RenderEffect is unavailable. */
+internal val PureFrostPowerSaveDark = Color(0xFF141414)
+internal val PureFrostPowerSaveLight = Color(0xFFF2F2F7)
+
+/**
+ * Pure frosted backdrop blur surface — NO lens refraction, NO chromatic aberration, NO specular
+ * highlight, NO iridescent gradients, and NO drop-shadow glows.
+ *
+ * Uses [LocalAppBackdrop] with [blurRadiusDp] (default `28dp`) under a subtle `#0E0E0E` tint at
+ * `~72%` opacity ([PureFrostTintDark]) and a flat `0.5dp` [PureFrostHairlineDark] border.
+ * Falls back cleanly to solid flat `#141414` in Battery Saver or below Android 12.
+ */
+@Composable
+fun Modifier.pureFrostedBlur(
+  shape: CornerBasedShape,
+  blurRadiusDp: Float = PURE_FROST_BLUR_DP,
+): Modifier {
+  val isPowerSaveMode = echo.music.iad1tya.ui.utils.LocalIsPowerSaveMode.current
+  val isLightSurface = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+  val hairlineColor = if (isLightSurface) PureFrostHairlineLight else PureFrostHairlineDark
+
+  if (isPowerSaveMode || !isGlassSupported()) {
+    val flatColor = if (isLightSurface) PureFrostPowerSaveLight else PureFrostPowerSaveDark
+    return this.background(flatColor, shape).border(0.5.dp, hairlineColor, shape)
+  }
+
+  val tintColor = if (isLightSurface) PureFrostTintLight else PureFrostTintDark
+  val backdrop = LocalAppBackdrop.current
+  val density = LocalDensity.current
+  val resolutionScale = glassResolutionScale(blurRadiusDp)
+  val blurPx = with(density) { blurRadiusDp.dp.toPx() } * resolutionScale
+
+  return drawBackdrop(
+      backdrop = backdrop,
+      shape = { shape },
+      effects = {
+        if (blurPx > 0f) {
+          blur(blurPx)
+        }
+      },
+      highlight = null,
+      shadow = null,
+      onDrawSurface = {
+        drawRect(color = tintColor, size = size)
+      },
+      backdropScale = resolutionScale,
+    )
+    .border(0.5.dp, hairlineColor, shape)
 }

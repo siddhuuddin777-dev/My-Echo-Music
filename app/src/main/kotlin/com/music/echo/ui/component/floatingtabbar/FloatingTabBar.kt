@@ -33,7 +33,8 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.keyframes
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -75,11 +76,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -201,12 +202,18 @@ fun FloatingTabBar(
 
   val isAccessoryShared = inlineAccessory != null && expandedAccessory != null
 
+  val tabBarReducedMotion = echo.music.iad1tya.ui.utils.LocalReducedMotion.current
+
   SharedTransitionLayout(modifier = modifier) {
     AnimatedContent(
       targetState = scrollConnection.isInline,
       transitionSpec = {
-        fadeIn(animationSpec = spring(dampingRatio = 0.85f, stiffness = 460f)) togetherWith
-          fadeOut(animationSpec = spring(dampingRatio = 0.88f, stiffness = 520f))
+        if (tabBarReducedMotion) {
+          fadeIn(animationSpec = snap()) togetherWith fadeOut(animationSpec = snap())
+        } else {
+          fadeIn(animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing)) togetherWith
+            fadeOut(animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing))
+        }
       },
       contentAlignment = Alignment.BottomCenter,
     ) { isInline ->
@@ -738,7 +745,11 @@ private fun SharedTransitionScope.ExpandedTabs(
   val targetOffset = tabOffsets[selectedIndex] ?: 0.dp
 
   val reducedMotion = echo.music.iad1tya.ui.utils.LocalReducedMotion.current
-  val indicatorSpec = echo.music.iad1tya.ui.theme.MotionTokens.snappyDp(reducedMotion)
+  val indicatorSpec: androidx.compose.animation.core.AnimationSpec<Dp> =
+    if (reducedMotion) snap() else tween(durationMillis = 200, easing = FastOutSlowInEasing)
+  val isLightSurface = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+  val activeTabPillColor =
+    if (isLightSurface) Color.Black.copy(alpha = 0.08f) else Color(0xFF2C2C2E).copy(alpha = 0.80f)
 
   val animatedWidth by
     animateDpAsState(
@@ -774,7 +785,11 @@ private fun SharedTransitionScope.ExpandedTabs(
         .then(tabBarContentModifier)
         .padding(sizes.tabBarContentPadding)
         .wrapContentWidth(align = Alignment.Start, unbounded = true)
-        .animateContentSize(),
+        .animateContentSize(
+          animationSpec =
+            if (reducedMotion) snap()
+            else tween(durationMillis = 200, easing = FastOutSlowInEasing),
+        ),
   ) {
     if (targetWidth > 0.dp) {
       Box(
@@ -782,7 +797,7 @@ private fun SharedTransitionScope.ExpandedTabs(
           .width(animatedWidth)
           .height(52.dp)
           .clip(shapes.tabShape)
-          .background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.25f)),
+          .background(activeTabPillColor),
       )
     }
 
@@ -905,14 +920,29 @@ private fun Tab(
   ) {
     icon()
     if (!isStandalone && !isInline) {
+      val tabReducedMotion = echo.music.iad1tya.ui.utils.LocalReducedMotion.current
       androidx.compose.animation.AnimatedVisibility(
         visible = isSelected,
         enter =
-          androidx.compose.animation.expandHorizontally(expandFrom = Alignment.Start) +
-            androidx.compose.animation.fadeIn(),
+          if (tabReducedMotion) {
+            fadeIn(animationSpec = snap())
+          } else {
+            androidx.compose.animation.expandHorizontally(
+              animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+              expandFrom = Alignment.Start,
+            ) +
+              fadeIn(animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing))
+          },
         exit =
-          androidx.compose.animation.shrinkHorizontally(shrinkTowards = Alignment.Start) +
-            androidx.compose.animation.fadeOut(),
+          if (tabReducedMotion) {
+            fadeOut(animationSpec = snap())
+          } else {
+            androidx.compose.animation.shrinkHorizontally(
+              animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
+              shrinkTowards = Alignment.Start,
+            ) +
+              fadeOut(animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing))
+          },
       ) {
         Box(Modifier.padding(start = 4.dp)) { title() }
       }
@@ -947,7 +977,7 @@ private fun Modifier.animateEnterExitAccessory(
     }
   }
 
-/** A custom modifier that provides smooth enter/exit animations with fade and blur effects. */
+/** A custom modifier that provides a crisp enter/exit fade without heavy transition blur. */
 @Composable
 private fun Modifier.animateEnterExitTab(
   sharedTransitionScope: SharedTransitionScope,
@@ -955,8 +985,8 @@ private fun Modifier.animateEnterExitTab(
 ): Modifier =
   with(sharedTransitionScope) {
     with(animatedVisibilityScope) {
-      val enterStartFraction = 0.5f
-      val enterEndFraction = 0.8f
+      val enterStartFraction = 0.4f
+      val enterEndFraction = 0.85f
       val durationMs = 150
 
       val animatedAlpha by
@@ -977,29 +1007,7 @@ private fun Modifier.animateEnterExitTab(
           }
         }
 
-      val blurRadius = with(LocalDensity.current) { 50.dp.toPx() }
-      val animatedBlur by
-        transition.animateFloat(
-          transitionSpec = {
-            keyframes {
-              durationMillis = durationMs
-              if (targetState == EnterExitState.Visible) {
-                blurRadius atFraction enterStartFraction using FastOutSlowInEasing
-                0f atFraction enterEndFraction
-              }
-            }
-          },
-        ) { targetState ->
-          when (targetState) {
-            EnterExitState.Visible -> 0f
-            else -> blurRadius
-          }
-        }
-
-      graphicsLayer {
-        alpha = animatedAlpha
-        renderEffect = BlurEffect(radiusX = animatedBlur, radiusY = animatedBlur)
-      }
+      graphicsLayer { alpha = animatedAlpha }
     }
   }
 

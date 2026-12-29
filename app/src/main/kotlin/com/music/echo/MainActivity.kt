@@ -1971,12 +1971,8 @@ class MainActivity : ComponentActivity() {
                   modifier =
                     Modifier.then(
                         if (
-                          glassEffectConfig.isEnabledFor(
-                            echo.music.iad1tya.ui.component.GlassComponent.NAV_BAR,
-                          ) ||
-                            glassEffectConfig.isEnabledFor(
-                              echo.music.iad1tya.ui.component.GlassComponent.MINI_PLAYER,
-                            )
+                          !isPowerSaveMode &&
+                            echo.music.iad1tya.ui.component.isGlassSupported()
                         ) {
                           Modifier.layerBackdrop(appBackdrop)
                         } else {

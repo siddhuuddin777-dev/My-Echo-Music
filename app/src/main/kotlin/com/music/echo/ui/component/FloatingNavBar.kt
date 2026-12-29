@@ -24,7 +24,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -40,24 +39,17 @@ import echo.music.iad1tya.ui.player.FloatingMiniPlayer
 import echo.music.iad1tya.ui.screens.Screens
 import echo.music.iad1tya.ui.theme.ColorOS17Tokens
 import echo.music.iad1tya.ui.theme.NothingRed
-import echo.music.iad1tya.ui.theme.clampAmbientGlowRgb
 import echo.music.iad1tya.ui.theme.cyberpunk
 import echo.music.iad1tya.ui.theme.isCyberpunkTheme
 import echo.music.iad1tya.ui.theme.isNothingTheme
-import echo.music.iad1tya.ui.theme.luminousGlassSurface
 import echo.music.iad1tya.ui.theme.nothing
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.graphics.toArgb
-import echo.music.iad1tya.LocalPlayerConnection
 
 /**
  * The iOS 26 style floating navigation bar, an alternative to [AppNavigationBar].
  *
  * Collapses to an inline pill while scrolling down (driven by [scrollConnection]) and expands back
- * on scroll up. The search destination is rendered as the standalone circular tab. When the liquid
- * glass effect is enabled for the navigation bar, the tab bar and MiniPlayer render as frosted
- * liquid glass surfaces.
+ * on scroll up. The search destination is rendered as the standalone circular tab. Non-theme modes
+ * render the tab bar, search circle, and docked MiniPlayer with a pure frosted backdrop blur.
  *
  * When [showPlayerAccessory] is true the now playing controls dock into the bar as a floating
  * squircle pill above the tabs when expanded (or inline when collapsed) and [onAccessoryClick]
@@ -83,27 +75,13 @@ fun AppFloatingNavBar(
   val tokens = MaterialTheme.nothing
   val isCyberpunk = MaterialTheme.isCyberpunkTheme
   val cyber = MaterialTheme.cyberpunk
-  val glassConfig = LocalGlassEffectConfig.current
-  val useGlass = false
   val isLightSurface = MaterialTheme.colorScheme.surface.luminance() > 0.5f
 
-  val isPowerSaveMode = echo.music.iad1tya.ui.utils.LocalIsPowerSaveMode.current
   val backgroundColor =
     when {
       isCyberpunk -> cyber.surface1
       isNothing -> tokens.surface1
-      isPowerSaveMode -> if (isLightSurface) Color(0xFFF2F2F7) else Color.Black
-      pureBlack -> Color(0xFF161618)
-      else -> MaterialTheme.colorScheme.surfaceContainerHigh
-    }
-
-  val adaptiveTextColor =
-    if (glassConfig.textColor.isSpecified) {
-      glassConfig.textColor
-    } else if (isLightSurface) {
-      Color.Black
-    } else {
-      Color.White
+      else -> Color.Transparent
     }
 
   val selectedContentColor =
@@ -117,60 +95,33 @@ fun AppFloatingNavBar(
     when {
       isCyberpunk -> cyber.textSecondary
       isNothing -> tokens.textSecondary
-      pureBlack -> Color.White.copy(alpha = 0.65f)
-      else -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
-
-  val subtleGlassBorderColor =
-    if (isLightSurface) Color.Black.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.14f)
-  val navPlayerConnection = LocalPlayerConnection.current
-  val navMediaMetadata = navPlayerConnection?.mediaMetadata?.collectAsState()?.value
-  val rawDockArtTint by
-    rememberDominantArtworkColor(
-      artworkUrl = navMediaMetadata?.thumbnailUrl,
-      fallbackColor = Color.Transparent,
-      enabled = showPlayerAccessory && !isNothing && !isCyberpunk,
-    )
-  val miniEdgeTint =
-    if (rawDockArtTint != Color.Transparent) {
-      Color(clampAmbientGlowRgb(rawDockArtTint.toArgb(), 0.36f))
-    } else {
-      Color.Transparent
+      isLightSurface -> Color.Black.copy(alpha = 0.62f)
+      else -> Color.White.copy(alpha = 0.68f)
     }
 
   val dockShape = ColorOS17Tokens.PillShape
-  val solidBorderColor =
-    if (isPowerSaveMode) subtleGlassBorderColor.copy(alpha = 0.08f)
-    else if (isLightSurface) Color.Black.copy(alpha = 0.08f)
-    else Color.White.copy(alpha = 0.10f)
   val tabBarContentModifier =
     when {
       isCyberpunk -> Modifier.border(1.dp, cyber.glowBorder, cyber.cardShape)
       isNothing -> Modifier.border(1.dp, tokens.border, dockShape)
-      else -> Modifier.border(1.dp, solidBorderColor, dockShape)
+      else -> Modifier.pureFrostedBlur(shape = dockShape)
     }
 
   val inlineAccessoryShape = ColorOS17Tokens.PillShape
   val expandedAccessoryShape = ColorOS17Tokens.CardShape
 
-  val miniBorderColor =
-    if (miniEdgeTint != Color.Transparent && !isPowerSaveMode) {
-      androidx.compose.ui.graphics.lerp(solidBorderColor, miniEdgeTint.copy(alpha = 0.22f), 0.35f)
-    } else {
-      solidBorderColor
-    }
   val inlineAccessorySurfaceModifier =
     when {
       isCyberpunk -> Modifier.border(1.dp, cyber.glowBorder, cyber.cardShape)
       isNothing -> Modifier.border(1.dp, tokens.border, inlineAccessoryShape)
-      else -> Modifier.border(1.dp, miniBorderColor, inlineAccessoryShape)
+      else -> Modifier.pureFrostedBlur(shape = inlineAccessoryShape)
     }
 
   val expandedAccessorySurfaceModifier =
     when {
       isCyberpunk -> Modifier.border(1.dp, cyber.glowBorder, cyber.cardShape)
       isNothing -> Modifier.border(1.dp, tokens.border, expandedAccessoryShape)
-      else -> Modifier.border(1.dp, miniBorderColor, expandedAccessoryShape)
+      else -> Modifier.pureFrostedBlur(shape = expandedAccessoryShape)
     }
 
   val selectedTabKey =
@@ -185,9 +136,8 @@ fun AppFloatingNavBar(
     when {
       isCyberpunk -> cyber.textPrimary
       isNothing -> tokens.textPrimary
-      useGlass -> adaptiveTextColor
-      pureBlack -> Color.White
-      else -> MaterialTheme.colorScheme.onSurface
+      isLightSurface -> Color.Black
+      else -> Color.White
     }
   val inlineAccessory:
     (@Composable
@@ -259,9 +209,7 @@ fun AppFloatingNavBar(
             backgroundColor
           },
       ),
-    elevations =
-      if (isNothing || isPowerSaveMode) FloatingTabBarDefaults.elevations(0.dp, 0.dp)
-      else FloatingTabBarDefaults.elevations(inlineElevation = 6.dp, expandedElevation = 10.dp),
+    elevations = FloatingTabBarDefaults.elevations(0.dp, 0.dp),
     // The tab content lambdas are captured once per contentKey, so anything they
     // close over (selection, colors, recognition callback/label) must be part of the
     // key to avoid stale UI.

@@ -6,6 +6,7 @@ import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.DraggableState
@@ -209,20 +210,24 @@ class BottomSheetState(
 
   internal var reducedMotion: Boolean = false
 
+  private fun sheetAnimationSpec(): AnimationSpec<Dp> =
+    if (reducedMotion) snap()
+    else spring(dampingRatio = 1f, stiffness = Spring.StiffnessMediumLow)
+
   private fun collapse() {
-    collapse(echo.music.iad1tya.ui.theme.MotionTokens.fluidSheetDp(reducedMotion))
+    collapse(sheetAnimationSpec())
   }
 
   private fun expand() {
-    expand(echo.music.iad1tya.ui.theme.MotionTokens.fluidSheetDp(reducedMotion))
+    expand(sheetAnimationSpec())
   }
 
   fun collapseSoft() {
-    collapse(echo.music.iad1tya.ui.theme.MotionTokens.fluidSheetDp(reducedMotion))
+    collapse(sheetAnimationSpec())
   }
 
   fun expandSoft() {
-    expand(echo.music.iad1tya.ui.theme.MotionTokens.fluidSheetDp(reducedMotion))
+    expand(sheetAnimationSpec())
   }
 
   fun dismiss() {
@@ -230,7 +235,7 @@ class BottomSheetState(
     coroutineScope.launch {
       animatable.animateTo(
         animatable.lowerBound!!,
-        echo.music.iad1tya.ui.theme.MotionTokens.fluidSheetDp(reducedMotion),
+        sheetAnimationSpec(),
       )
     }
   }

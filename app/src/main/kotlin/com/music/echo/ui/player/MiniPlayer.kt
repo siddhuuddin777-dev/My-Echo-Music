@@ -132,8 +132,8 @@ import echo.music.iad1tya.ui.component.NothingMiniProgressLine
 import echo.music.iad1tya.ui.component.dynamicArtworkShadow
 import echo.music.iad1tya.ui.component.isGlassSupported
 import echo.music.iad1tya.ui.component.liquidGlass
+import echo.music.iad1tya.ui.component.pureFrostedBlur
 import echo.music.iad1tya.ui.component.rememberDominantArtworkColor
-import echo.music.iad1tya.ui.component.rimLightBorder
 import androidx.compose.ui.graphics.luminance
 import echo.music.iad1tya.ui.screens.settings.DarkMode
 import echo.music.iad1tya.ui.theme.NothingRed
@@ -242,50 +242,18 @@ fun MiniPlayer(
       }
 
     val miniPlayerSquircle = echo.music.iad1tya.ui.theme.ColorOS17Tokens.CardShape
-    val miniMediaMetadata = LocalPlayerConnection.current?.mediaMetadata?.collectAsState()?.value
-    val miniArtTintRaw by
-      rememberDominantArtworkColor(
-        artworkUrl = miniMediaMetadata?.thumbnailUrl,
-        fallbackColor = Color.Transparent,
-        enabled = !isNothing && !isCyberpunk,
-      )
-    val miniEdgeTint =
-      if (miniArtTintRaw != Color.Transparent) {
-        Color(echo.music.iad1tya.ui.theme.clampAmbientGlowRgb(miniArtTintRaw.toArgb(), 0.36f))
-      } else {
-        Color.Transparent
-      }
-    val miniBorderColor =
-      if (miniEdgeTint != Color.Transparent) {
-        androidx.compose.ui.graphics.lerp(
-          Color.White.copy(alpha = 0.10f),
-          miniEdgeTint.copy(alpha = 0.22f),
-          0.35f,
-        )
-      } else {
-        Color.White.copy(alpha = 0.10f)
-      }
-    val solidFill =
-      when {
-        isCyberpunk -> cyber.surface1
-        isNothing -> bgTint
-        pureBlack -> Color(0xFF121214)
-        else -> MaterialTheme.colorScheme.surfaceContainerHigh
-      }
+    val isLightSurface = MaterialTheme.colorScheme.surface.luminance() > 0.5f
     val tabBarContentModifier =
       when {
         isCyberpunk ->
           Modifier.clip(cyber.cardShape)
-            .background(solidFill)
+            .background(cyber.surface1)
             .border(1.dp, cyber.glowBorder, cyber.cardShape)
         isNothing ->
           Modifier.clip(miniPlayerSquircle)
-            .background(solidFill)
+            .background(bgTint)
             .border(1.dp, tokens.border, miniPlayerSquircle)
-        else ->
-          Modifier.clip(miniPlayerSquircle)
-            .background(solidFill)
-            .border(1.dp, miniBorderColor, miniPlayerSquircle)
+        else -> Modifier.pureFrostedBlur(shape = miniPlayerSquircle)
       }
 
     Box(
@@ -303,11 +271,10 @@ fun MiniPlayer(
         isInline = false,
         contentColor =
           when {
+            isCyberpunk -> cyber.textPrimary
             isNothing -> tokens.textPrimary
-            useGlass && glassConfig.textColor != androidx.compose.ui.graphics.Color.Unspecified ->
-              glassConfig.textColor
-            pureBlack -> androidx.compose.ui.graphics.Color.White
-            else -> androidx.compose.material3.MaterialTheme.colorScheme.onSurface
+            isLightSurface -> Color.Black
+            else -> Color.White
           },
         onClick = onClick,
         progress = progressState.progress,
@@ -332,7 +299,7 @@ fun MiniPlayer(
         animationSpec =
           androidx.compose.animation.core.spring(
             stiffness = 500f,
-            dampingRatio = 0.9f,
+            dampingRatio = 1f,
           ),
         label = "legacyMiniPlayerInlineStartPadding",
       )
@@ -449,7 +416,7 @@ private fun NewMiniPlayer(
     onGradientColorsChange = onGradientColorsChange,
   )
 
-  val isDynamicBackground = !isNothing && miniPlayerBackground != PlayerBackgroundStyle.DEFAULT
+  val isDynamicBackground = isCyberpunk && miniPlayerBackground != PlayerBackgroundStyle.DEFAULT
   val backgroundColor =
     when {
       isNothing -> if (tokens.isDark) tokens.canvas else tokens.surface1
@@ -504,7 +471,7 @@ private fun NewMiniPlayer(
       animationSpec =
         androidx.compose.animation.core.spring(
           stiffness = 500f,
-          dampingRatio = 0.9f,
+          dampingRatio = 1f,
         ),
       label = "miniPlayerInlineStartPadding",
     )
@@ -586,21 +553,20 @@ private fun NewMiniPlayer(
           .offset { IntOffset(offsetXAnimatable.value.roundToInt(), 0) }
           .let { m ->
             val shape = RoundedCornerShape(percent = 50)
-            if (useGlass) {
-                m.clip(shape)
-                  .liquidGlass(config = glassConfig, shape = shape, applyHighlight = false)
-                  .rimLightBorder(shape = shape)
-              } else {
+            when {
+              isCyberpunk ->
                 m.clip(shape)
                   .background(bgTint)
-                  .then(
-                    if (isNothing) Modifier.border(1.dp, tokens.border, shape)
-                    else Modifier.rimLightBorder(shape = shape),
-                  )
-              }
+                  .border(1.dp, cyber.glowBorder, shape)
+              isNothing ->
+                m.clip(shape)
+                  .background(bgTint)
+                  .border(1.dp, tokens.border, shape)
+              else -> m.pureFrostedBlur(shape = shape)
+            }
           },
     ) {
-      if (!isNothing) {
+      if (isCyberpunk) {
         MiniPlayerBackgroundLayer(
           style = miniPlayerBackground,
           mediaMetadata = mediaMetadata,
