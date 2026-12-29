@@ -7,6 +7,7 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -298,12 +299,20 @@ fun aiContentTransition(reducedMotion: Boolean = false): ContentTransform =
     (fadeIn(tween(240)) +
       scaleIn(
         initialScale = 0.97f,
-        animationSpec = MotionTokens.snappyFloat(reducedMotion = false),
+        animationSpec =
+          spring(
+            dampingRatio = MotionTokens.SNAPPY_DAMPING,
+            stiffness = MotionTokens.SNAPPY_STIFFNESS,
+          ),
       )) togetherWith
       (fadeOut(tween(140)) +
         scaleOut(
           targetScale = 0.98f,
-          animationSpec = MotionTokens.snappyFloat(reducedMotion = false),
+          animationSpec =
+            spring(
+              dampingRatio = MotionTokens.SNAPPY_DAMPING,
+              stiffness = MotionTokens.SNAPPY_STIFFNESS,
+            ),
         ))
   }
 
@@ -319,6 +328,7 @@ fun <S> AiTransitionContent(
     transitionSpec = { aiContentTransition(reducedMotion) },
     modifier = modifier,
     label = "aiContentTransition",
-    content = content,
-  )
+  ) { state ->
+    content(state)
+  }
 }
