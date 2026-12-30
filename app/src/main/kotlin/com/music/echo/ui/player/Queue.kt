@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -435,7 +436,192 @@ fun Queue(
       val nothingTokens = MaterialTheme.nothing
       val isCyberpunk = MaterialTheme.isCyberpunkTheme
       val cyber = MaterialTheme.cyberpunk
-      if (useNewPlayerDesign) {
+      val isStandardAmoled = !isNothing && !isCyberpunk
+      if (isStandardAmoled) {
+        val isPowerSaveMode = echo.music.iad1tya.ui.utils.LocalIsPowerSaveMode.current
+        val pillBg = if (isPowerSaveMode) Color(0xFF1A1A1A) else Color.White.copy(alpha = 0.11f)
+        val pillBorder = Color.White.copy(alpha = 0.16f)
+        val dividerColor = Color.White.copy(alpha = 0.12f)
+        val inactiveFg = Color.White.copy(alpha = 0.85f)
+        val activeSegmentBg = Color.White.copy(alpha = 0.22f)
+        val reducedMotion = echo.music.iad1tya.ui.utils.LocalReducedMotion.current
+
+        Row(
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+          modifier =
+            Modifier.fillMaxWidth()
+              .padding(horizontal = 24.dp, vertical = 8.dp)
+              .windowInsetsPadding(
+                WindowInsets.systemBars.only(
+                  WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal,
+                ),
+              ),
+        ) {
+          // Left: Queue list
+          Box(
+            contentAlignment = Alignment.Center,
+            modifier =
+              Modifier.size(46.dp)
+                .pressDepth(pressedScale = 0.94f, shape = CircleShape)
+                .clip(CircleShape)
+                .clickable {
+                  haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                  state.expandSoft()
+                },
+          ) {
+            Icon(
+              painter = painterResource(id = R.drawable.queue_music),
+              contentDescription = stringResource(R.string.queue),
+              tint = inactiveFg,
+              modifier = Modifier.size(25.dp),
+            )
+          }
+
+          // Center: Joined translucent pill (Cast/Output | Glyph Bar | Sleep Timer)
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier =
+              Modifier.height(46.dp)
+                .clip(CircleShape)
+                .background(pillBg)
+                .border(1.dp, pillBorder, CircleShape),
+          ) {
+            // Cast / Audio Output
+            Box(
+              contentAlignment = Alignment.Center,
+              modifier =
+                Modifier.fillMaxHeight()
+                  .width(50.dp)
+                  .background(if (isCasting) activeSegmentBg else Color.Transparent)
+                  .clickable {
+                    haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    showAudioDeviceBottomSheet = true
+                  },
+            ) {
+              Icon(
+                painter =
+                  painterResource(
+                    when {
+                      isCasting -> R.drawable.cast_connected
+                      isBluetoothConnected -> R.drawable.headset_applemusic
+                      else -> R.drawable.speaker_apple
+                    },
+                  ),
+                contentDescription = null,
+                tint = if (isCasting) Color.White else inactiveFg,
+                modifier = Modifier.size(21.dp),
+              )
+            }
+
+            Box(
+              modifier = Modifier.width(0.5.dp).height(22.dp).background(dividerColor),
+            )
+
+            // On-demand Nothing Phone (4a) Glyph Bar visualizer (defaults OFF)
+            Box(
+              contentAlignment = Alignment.Center,
+              modifier =
+                Modifier.fillMaxHeight()
+                  .width(46.dp)
+                  .background(if (glyphEnabled) activeSegmentBg else Color.Transparent)
+                  .clickable(enabled = !isListenTogetherGuest) { toggleGlyph() },
+            ) {
+              val glyphIconScale by
+                androidx.compose.animation.core.animateFloatAsState(
+                  targetValue = if (glyphEnabled) 1.08f else 1f,
+                  animationSpec =
+                    if (reducedMotion) androidx.compose.animation.core.snap()
+                    else androidx.compose.animation.core.tween(120),
+                  label = "glyphIconScale",
+                )
+              Icon(
+                painter = painterResource(id = R.drawable.ic_glyph_bar),
+                contentDescription = "Glyph Bar Visualizer",
+                tint = if (glyphEnabled) Color.White else inactiveFg,
+                modifier =
+                  Modifier.size(20.dp).graphicsLayer {
+                    scaleX = glyphIconScale
+                    scaleY = glyphIconScale
+                  },
+              )
+            }
+
+            Box(
+              modifier = Modifier.width(0.5.dp).height(22.dp).background(dividerColor),
+            )
+
+            // Sleep Timer
+            Box(
+              contentAlignment = Alignment.Center,
+              modifier =
+                Modifier.fillMaxHeight()
+                  .width(if (sleepTimerEnabled) 72.dp else 50.dp)
+                  .background(if (sleepTimerEnabled) activeSegmentBg else Color.Transparent)
+                  .clickable(enabled = !isListenTogetherGuest) {
+                    haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    if (sleepTimerEnabled) {
+                      playerConnection.service.sleepTimer.clear()
+                    } else {
+                      showSleepTimerDialog = true
+                    }
+                  },
+            ) {
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+              ) {
+                Icon(
+                  painter = painterResource(id = R.drawable.bedtime),
+                  contentDescription = stringResource(R.string.sleep_timer),
+                  tint = if (sleepTimerEnabled) Color.White else inactiveFg,
+                  modifier = Modifier.size(20.dp),
+                )
+                if (sleepTimerEnabled) {
+                  Text(
+                    text = makeTimeString(sleepTimerTimeLeft.coerceAtLeast(0)),
+                    style =
+                      MaterialTheme.typography.labelSmall.copy(
+                        fontFeatureSettings = "tnum",
+                        fontSize = 10.sp,
+                      ),
+                    color = Color.White,
+                    maxLines = 1,
+                  )
+                }
+              }
+            }
+          }
+
+          // Right: Lyrics
+          if (!isEpisode) {
+            Box(
+              contentAlignment = Alignment.Center,
+              modifier =
+                Modifier.size(46.dp)
+                  .pressDepth(pressedScale = 0.94f, shape = CircleShape)
+                  .clip(CircleShape)
+                  .background(if (showInlineLyrics) activeSegmentBg else Color.Transparent)
+                  .clickable {
+                    haptic.performHapticFeedback(
+                      if (showInlineLyrics) HapticFeedbackType.ToggleOff
+                      else HapticFeedbackType.ToggleOn,
+                    )
+                    onToggleLyrics()
+                  },
+            ) {
+              Icon(
+                painter = painterResource(id = R.drawable.lyrics),
+                contentDescription = stringResource(R.string.lyrics),
+                tint = if (showInlineLyrics) Color.White else inactiveFg,
+                modifier = Modifier.size(22.dp),
+              )
+            }
+          } else {
+            Spacer(modifier = Modifier.size(46.dp))
+          }
+        }
+      } else if (useNewPlayerDesign) {
         val activeToggleBg =
           when {
             isNothing -> nothingTokens.textPrimary

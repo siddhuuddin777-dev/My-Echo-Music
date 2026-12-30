@@ -269,6 +269,7 @@ fun Thumbnail(
   isPlayerExpanded: () -> Boolean = { true },
   isLandscape: Boolean = false,
   isListenTogetherGuest: Boolean = false,
+  fullBleed: Boolean = false,
 ) {
   val playerConnection = LocalPlayerConnection.current ?: return
   val context = LocalContext.current
@@ -396,6 +397,8 @@ fun Thumbnail(
   var showSeekEffect by remember { mutableStateOf(false) }
   var seekDirection by remember { mutableStateOf("") }
 
+  val isFullBleed = fullBleed && !isLandscape && !isNothing && !isCyberpunk
+
   Box(modifier = modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
     AnimatedVisibility(
       visible = error != null,
@@ -424,37 +427,21 @@ fun Thumbnail(
       enter = fadeIn(),
       exit = fadeOut(),
       modifier =
-        Modifier.fillMaxSize().then(if (!isLandscape) Modifier.statusBarsPadding() else Modifier),
+        Modifier.fillMaxSize()
+          .then(if (!isLandscape && !isFullBleed) Modifier.statusBarsPadding() else Modifier),
     ) {
-      Column(
-        modifier = Modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = if (isLandscape) Arrangement.Center else Arrangement.Top,
-      ) {
-        if (!isLandscape) {
-          ThumbnailHeader(
-            queueTitle = queueTitle,
-            albumTitle = mediaMetadata?.album?.title,
-            textColor = textBackgroundColor,
-          )
-        }
-
+      if (isFullBleed) {
         BoxWithConstraints(
-          contentAlignment = Alignment.Center,
-          modifier =
-            if (isLandscape) {
-              Modifier.weight(1f, false)
-            } else {
-              Modifier.fillMaxSize()
-            },
+          contentAlignment = Alignment.TopCenter,
+          modifier = Modifier.fillMaxSize(),
         ) {
           val dimensions =
-            remember(maxWidth, maxHeight, isLandscape, thumbnailCornerRadius) {
-              calculateThumbnailDimensions(
-                containerWidth = maxWidth,
-                containerHeight = maxHeight,
-                cornerRadius = thumbnailCornerRadius.dp,
-                isLandscape = isLandscape,
+            remember(maxWidth, maxHeight) {
+              ThumbnailDimensions(
+                itemWidth = maxWidth,
+                containerSize = maxWidth,
+                thumbnailSize = maxWidth,
+                cornerRadius = 0.dp,
               )
             }
 
@@ -473,12 +460,7 @@ fun Thumbnail(
             rows = GridCells.Fixed(1),
             flingBehavior = rememberSnapFlingBehavior(thumbnailSnapLayoutInfoProvider),
             userScrollEnabled = isScrollEnabled,
-            modifier =
-              if (isLandscape) {
-                Modifier.size(dimensions.thumbnailSize + (PlayerHorizontalPadding * 2))
-              } else {
-                Modifier.fillMaxSize()
-              },
+            modifier = Modifier.fillMaxSize(),
           ) {
             items(
               items = mediaItems,
@@ -488,19 +470,108 @@ fun Thumbnail(
                 item = item,
                 dimensions = dimensions,
                 hidePlayerThumbnail = hidePlayerThumbnail,
-                cropAlbumArt = cropAlbumArt,
+                cropAlbumArt = true,
                 textBackgroundColor = textBackgroundColor,
                 layoutDirection = layoutDirection,
                 onSeek = onSeekCallback,
                 playerConnection = playerConnection,
                 context = context,
                 lazyGridState = thumbnailLazyGridState,
-                isLandscape = isLandscape,
+                isLandscape = false,
                 isListenTogetherGuest = isListenTogetherGuest,
                 currentMediaId = mediaMetadata?.id,
                 currentMediaThumbnail = mediaMetadata?.thumbnailUrl,
                 playerBackground = playerBackground,
+                fullBleed = true,
               )
+            }
+          }
+
+          ThumbnailHeader(
+            queueTitle = queueTitle,
+            albumTitle = mediaMetadata?.album?.title,
+            textColor = Color.White,
+            modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding(),
+          )
+        }
+      } else {
+        Column(
+          modifier = Modifier.fillMaxSize(),
+          horizontalAlignment = Alignment.CenterHorizontally,
+          verticalArrangement = if (isLandscape) Arrangement.Center else Arrangement.Top,
+        ) {
+          if (!isLandscape) {
+            ThumbnailHeader(
+              queueTitle = queueTitle,
+              albumTitle = mediaMetadata?.album?.title,
+              textColor = textBackgroundColor,
+            )
+          }
+
+          BoxWithConstraints(
+            contentAlignment = Alignment.Center,
+            modifier =
+              if (isLandscape) {
+                Modifier.weight(1f, false)
+              } else {
+                Modifier.fillMaxSize()
+              },
+          ) {
+            val dimensions =
+              remember(maxWidth, maxHeight, isLandscape, thumbnailCornerRadius) {
+                calculateThumbnailDimensions(
+                  containerWidth = maxWidth,
+                  containerHeight = maxHeight,
+                  cornerRadius = thumbnailCornerRadius.dp,
+                  isLandscape = isLandscape,
+                )
+              }
+
+            val onSeekCallback = remember {
+              { direction: String, showEffect: Boolean ->
+                seekDirection = direction
+                showSeekEffect = showEffect
+              }
+            }
+
+            val isScrollEnabled by
+              remember(swipeThumbnail) { derivedStateOf { swipeThumbnail && isPlayerExpanded() } }
+
+            LazyHorizontalGrid(
+              state = thumbnailLazyGridState,
+              rows = GridCells.Fixed(1),
+              flingBehavior = rememberSnapFlingBehavior(thumbnailSnapLayoutInfoProvider),
+              userScrollEnabled = isScrollEnabled,
+              modifier =
+                if (isLandscape) {
+                  Modifier.size(dimensions.thumbnailSize + (PlayerHorizontalPadding * 2))
+                } else {
+                  Modifier.fillMaxSize()
+                },
+            ) {
+              items(
+                items = mediaItems,
+                key = { item -> item.mediaId.ifEmpty { "unknown_${item.hashCode()}" } },
+              ) { item ->
+                ThumbnailItem(
+                  item = item,
+                  dimensions = dimensions,
+                  hidePlayerThumbnail = hidePlayerThumbnail,
+                  cropAlbumArt = cropAlbumArt,
+                  textBackgroundColor = textBackgroundColor,
+                  layoutDirection = layoutDirection,
+                  onSeek = onSeekCallback,
+                  playerConnection = playerConnection,
+                  context = context,
+                  lazyGridState = thumbnailLazyGridState,
+                  isLandscape = isLandscape,
+                  isListenTogetherGuest = isListenTogetherGuest,
+                  currentMediaId = mediaMetadata?.id,
+                  currentMediaThumbnail = mediaMetadata?.thumbnailUrl,
+                  playerBackground = playerBackground,
+                  fullBleed = false,
+                )
+              }
             }
           }
         }
@@ -579,6 +650,7 @@ private fun ThumbnailItem(
   currentMediaId: String? = null,
   currentMediaThumbnail: String? = null,
   playerBackground: PlayerBackgroundStyle = PlayerBackgroundStyle.DEFAULT,
+  fullBleed: Boolean = false,
   modifier: Modifier = Modifier,
 ) {
   val rotatingThumbnail by rememberPreference(RotatingThumbnailKey, defaultValue = false)
@@ -618,13 +690,13 @@ private fun ThumbnailItem(
     modifier =
       modifier
         .then(
-          if (isLandscape) {
-            Modifier.size(dimensions.thumbnailSize + (PlayerHorizontalPadding * 2))
-          } else {
-            Modifier.width(dimensions.itemWidth).fillMaxSize()
+          when {
+            isLandscape -> Modifier.size(dimensions.thumbnailSize + (PlayerHorizontalPadding * 2))
+            fullBleed -> Modifier.width(dimensions.itemWidth).fillMaxSize()
+            else -> Modifier.width(dimensions.itemWidth).fillMaxSize()
           },
         )
-        .padding(horizontal = PlayerHorizontalPadding)
+        .then(if (fullBleed) Modifier else Modifier.padding(horizontal = PlayerHorizontalPadding))
         .graphicsLayer {
           val layoutInfo = lazyGridState.layoutInfo
           val itemKey = item.mediaId.ifEmpty { "unknown_${item.hashCode()}" }
@@ -635,10 +707,14 @@ private fun ThumbnailItem(
             val distance = kotlin.math.abs(itemCenter - center)
             val fraction = (distance / visibleItem.size.width.toFloat()).coerceIn(0f, 1f)
 
-            val targetScale = androidx.compose.ui.util.lerp(1f, 0.85f, fraction)
-            scaleX = targetScale
-            scaleY = targetScale
-            alpha = androidx.compose.ui.util.lerp(1f, 0.3f, fraction)
+            if (fullBleed) {
+              alpha = androidx.compose.ui.util.lerp(1f, 0.45f, fraction)
+            } else {
+              val targetScale = androidx.compose.ui.util.lerp(1f, 0.85f, fraction)
+              scaleX = targetScale
+              scaleY = targetScale
+              alpha = androidx.compose.ui.util.lerp(1f, 0.3f, fraction)
+            }
           }
         }
         .pointerInput(Unit) {
@@ -719,7 +795,7 @@ private fun ThumbnailItem(
           canvasThumbnailAnimation &&
           item.mediaId == currentMediaId &&
           !rotatingThumbnail &&
-          (playerBackground != PlayerBackgroundStyle.APPLE_MUSIC || isLandscape)
+          (playerBackground != PlayerBackgroundStyle.APPLE_MUSIC || isLandscape || fullBleed)
       ) {
         var canvasArtwork by remember(item.mediaId) { mutableStateOf<CanvasArtwork?>(null) }
         var canvasFetchInFlight by remember(item.mediaId) { mutableStateOf(false) }
@@ -891,7 +967,7 @@ private fun ThumbnailItem(
           }
         }
 
-        if (playerBackground != PlayerBackgroundStyle.APPLE_MUSIC || isLandscape) {
+        if (playerBackground != PlayerBackgroundStyle.APPLE_MUSIC || isLandscape || fullBleed) {
           canvasArtwork?.let { artwork ->
             CanvasArtworkPlayer(
               primaryUrl = artwork.animated,
@@ -923,6 +999,10 @@ private fun ThumbnailItem(
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
           artworkContent()
         }
+      }
+    } else if (fullBleed) {
+      Box(modifier = Modifier.fillMaxSize()) {
+        artworkContent()
       }
     } else {
       val reducedMotion = echo.music.iad1tya.ui.utils.LocalReducedMotion.current

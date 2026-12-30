@@ -30,6 +30,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -67,6 +68,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -242,7 +244,6 @@ import echo.music.iad1tya.ui.component.AquamorphicSeekBar
 import echo.music.iad1tya.ui.component.pressDepth
 import echo.music.iad1tya.ui.component.rememberBottomSheetState
 import echo.music.iad1tya.ui.component.rememberDominantArtworkColor
-import echo.music.iad1tya.ui.component.rimLightBorder
 import echo.music.iad1tya.ui.menu.OldPlayerMenu
 import echo.music.iad1tya.ui.menu.PlayerMenu
 import echo.music.iad1tya.ui.screens.settings.DarkMode
@@ -527,6 +528,8 @@ fun BottomSheetPlayer(
       val isLocal = mediaMetadata?.id?.isLocalMediaId() == true
       if (isNothing) {
         insetsController.isAppearanceLightStatusBars = !nothingTokens.isDark
+      } else if (!isCyberpunk) {
+        insetsController.isAppearanceLightStatusBars = false
       } else if (
         isLocal ||
           playerBackground in
@@ -891,9 +894,10 @@ fun BottomSheetPlayer(
       targetValue =
         when {
           isNothing -> nothingTokens.textPrimary
-          isLocalMedia -> Color.White
-          playerBackground == PlayerBackgroundStyle.DEFAULT ->
-            MaterialTheme.colorScheme.onBackground
+          isCyberpunk ->
+            if (playerBackground == PlayerBackgroundStyle.DEFAULT)
+              MaterialTheme.colorScheme.onBackground
+            else Color.White
           else -> Color.White
         },
       label = "TextBackgroundColor",
@@ -904,8 +908,9 @@ fun BottomSheetPlayer(
       targetValue =
         when {
           isNothing -> nothingTokens.canvas
-          isLocalMedia -> Color.Black
-          playerBackground == PlayerBackgroundStyle.DEFAULT -> MaterialTheme.colorScheme.surface
+          isCyberpunk ->
+            if (playerBackground == PlayerBackgroundStyle.DEFAULT) MaterialTheme.colorScheme.surface
+            else Color.Black
           else -> Color.Black
         },
       label = "icBackgroundColor",
@@ -1292,9 +1297,13 @@ fun BottomSheetPlayer(
     }
   }
 
+  val isFullBleedAmoled = !isNothing && !isCyberpunk
+  val isPortraitPlayer = LocalConfiguration.current.orientation != Configuration.ORIENTATION_LANDSCAPE
+
   val bottomSheetBackgroundColor =
     when {
       isNothing -> nothingTokens.canvas
+      isFullBleedAmoled && isPortraitPlayer -> ColorOS17Tokens.AmoledBase
       isPowerSaveMode || isLocalMedia -> ColorOS17Tokens.AmoledBase
       playerBackground == PlayerBackgroundStyle.APPLE_MUSIC ||
         playerBackground == PlayerBackgroundStyle.LIVE_MESH ||
@@ -1312,11 +1321,11 @@ fun BottomSheetPlayer(
     rememberDominantArtworkColor(
       artworkUrl = mediaMetadata?.thumbnailUrl,
       fallbackColor = ColorOS17Tokens.LuminousAccent,
-      enabled = !isNothing && !isCyberpunk && !isPowerSaveMode,
+      enabled = !isNothing && !isCyberpunk && !isPowerSaveMode && !isPortraitPlayer,
     )
   val playerAmbientGlowColor =
-    remember(playerDominantRaw, isPowerSaveMode) {
-      if (isPowerSaveMode) Color.Transparent
+    remember(playerDominantRaw, isPowerSaveMode, isFullBleedAmoled, isPortraitPlayer) {
+      if (isPowerSaveMode || (isFullBleedAmoled && isPortraitPlayer)) Color.Transparent
       else Color(clampAmbientGlowRgb(playerDominantRaw.toArgb(), maxLuminance = 0.34f))
     }
 
@@ -1331,7 +1340,7 @@ fun BottomSheetPlayer(
         mediaMetadata?.thumbnailUrl
           ?: playerConnection.player.currentMediaItem?.mediaMetadata?.artworkUri?.toString()
       Box(modifier = Modifier.fillMaxSize().background(bottomSheetBackgroundColor)) {
-        if (!isNothing && !isPowerSaveMode && playerAmbientGlowColor != Color.Transparent) {
+        if (!isNothing && !isPowerSaveMode && !(isFullBleedAmoled && isPortraitPlayer) && playerAmbientGlowColor != Color.Transparent) {
           Box(
             modifier =
               Modifier.fillMaxSize()
@@ -1345,7 +1354,7 @@ fun BottomSheetPlayer(
                 ),
           )
         }
-        if (!isNothing && !isPowerSaveMode) {
+        if (!isNothing && !isPowerSaveMode && !(isFullBleedAmoled && isPortraitPlayer)) {
           when (playerBackground) {
             PlayerBackgroundStyle.BLUR -> {
               AnimatedContent(
@@ -1991,13 +2000,20 @@ fun BottomSheetPlayer(
             Text(
               text = title,
               style =
-                if (isNothing) {
-                  NothingTextStyles.trackTitle.copy(
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                  )
-                } else {
-                  MaterialTheme.typography.titleLarge
+                when {
+                  isNothing ->
+                    NothingTextStyles.trackTitle.copy(
+                      fontSize = 22.sp,
+                      fontWeight = FontWeight.Bold,
+                    )
+                  isFullBleedAmoled ->
+                    MaterialTheme.typography.titleLarge.copy(
+                      fontSize = 23.sp,
+                      lineHeight = 28.sp,
+                      fontWeight = FontWeight.Bold,
+                      letterSpacing = (-0.2).sp,
+                    )
+                  else -> MaterialTheme.typography.titleLarge
                 },
               fontWeight = FontWeight.Bold,
               maxLines = 1,
@@ -2061,11 +2077,21 @@ fun BottomSheetPlayer(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
           ) {
-            if (mediaMetadata.explicit) MIcon.Explicit(tint = TextBackgroundColor)
+            if (mediaMetadata.explicit) {
+              MIcon.Explicit(
+                tint =
+                  if (isFullBleedAmoled) TextBackgroundColor.copy(alpha = 0.68f)
+                  else TextBackgroundColor,
+              )
+            }
 
             if (mediaMetadata.artists.any { it.name.isNotBlank() }) {
               val artistTextColor =
-                if (isNothing) nothingTokens.textSecondary else TextBackgroundColor
+                when {
+                  isNothing -> nothingTokens.textSecondary
+                  isFullBleedAmoled -> TextBackgroundColor.copy(alpha = 0.68f)
+                  else -> TextBackgroundColor
+                }
               val annotatedString = buildAnnotatedString {
                 mediaMetadata.artists.forEachIndexed { index, artist ->
                   val tag = "artist_${artist.id.orEmpty()}"
@@ -2073,7 +2099,7 @@ fun BottomSheetPlayer(
                   withStyle(
                     SpanStyle(
                       color = artistTextColor,
-                      fontSize = if (isNothing) 15.sp else 16.sp,
+                      fontSize = if (isNothing || isFullBleedAmoled) 15.sp else 16.sp,
                       fontFamily = if (isNothing) NothingFonts.Sans else null,
                     ),
                   ) {
@@ -2088,7 +2114,7 @@ fun BottomSheetPlayer(
                 modifier =
                   Modifier.fillMaxWidth()
                     .basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp)
-                    .padding(end = 12.dp),
+                    .padding(end = 8.dp),
               ) {
                 var layoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
                 var clickOffset by remember { mutableStateOf<Offset?>(null) }
@@ -2156,7 +2182,178 @@ fun BottomSheetPlayer(
 
         Spacer(modifier = Modifier.width(12.dp))
 
-        if (useNewPlayerDesign) {
+        if (isFullBleedAmoled) {
+          val clusterFill = Color.White.copy(alpha = 0.12f)
+          val clusterBorder = Color.White.copy(alpha = 0.16f)
+
+          Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            if (showInlineLyrics) {
+              val currentLyrics by playerConnection.currentLyrics.collectAsState(initial = null)
+              Box(
+                contentAlignment = Alignment.Center,
+                modifier =
+                  Modifier.size(34.dp)
+                    .pressDepth(pressedScale = 0.94f, shape = CircleShape)
+                    .clip(CircleShape)
+                    .background(clusterFill)
+                    .border(1.dp, clusterBorder, CircleShape)
+                    .clickable {
+                      playerHaptics.performHapticFeedback(
+                        androidx.compose.ui.hapticfeedback.HapticFeedbackType.ContextClick,
+                      )
+                      isFullScreen = !isFullScreen
+                    },
+              ) {
+                Icon(
+                  painter =
+                    painterResource(
+                      if (isFullScreen) R.drawable.fullscreen_exit else R.drawable.fullscreen,
+                    ),
+                  contentDescription =
+                    stringResource(
+                      if (isFullScreen) R.string.exit_fullscreen else R.string.enter_fullscreen,
+                    ),
+                  tint = Color.White,
+                  modifier = Modifier.size(18.dp),
+                )
+              }
+
+              Box(
+                contentAlignment = Alignment.Center,
+                modifier =
+                  Modifier.size(34.dp)
+                    .pressDepth(pressedScale = 0.94f, shape = CircleShape)
+                    .clip(CircleShape)
+                    .background(clusterFill)
+                    .border(1.dp, clusterBorder, CircleShape)
+                    .clickable {
+                      playerHaptics.performHapticFeedback(
+                        androidx.compose.ui.hapticfeedback.HapticFeedbackType.ContextClick,
+                      )
+                      menuState.show {
+                        echo.music.iad1tya.ui.menu.LyricsMenu(
+                          lyricsProvider = { currentLyrics },
+                          songProvider = { currentSong?.song },
+                          mediaMetadataProvider = { mediaMetadata },
+                          onDismiss = menuState::dismiss,
+                          onShowOffsetDialog = {
+                            bottomSheetPageState.show {
+                              ShowOffsetDialog(songProvider = { currentSong?.song })
+                            }
+                          },
+                        )
+                      }
+                    },
+              ) {
+                Icon(
+                  painter = painterResource(R.drawable.more_horiz),
+                  contentDescription = null,
+                  tint = Color.White,
+                  modifier = Modifier.size(19.dp),
+                )
+              }
+            } else {
+              // 1. 3-dot menu
+              Box(
+                contentAlignment = Alignment.Center,
+                modifier =
+                  Modifier.size(34.dp)
+                    .pressDepth(pressedScale = 0.94f, shape = CircleShape)
+                    .clip(CircleShape)
+                    .background(clusterFill)
+                    .border(1.dp, clusterBorder, CircleShape)
+                    .clickable {
+                      playerHaptics.performHapticFeedback(
+                        androidx.compose.ui.hapticfeedback.HapticFeedbackType.ContextClick,
+                      )
+                      menuState.show {
+                        PlayerMenu(
+                          mediaMetadata = mediaMetadata,
+                          navController = navController,
+                          playerBottomSheetState = state,
+                          onShowDetailsDialog = {
+                            mediaMetadata?.id?.let {
+                              bottomSheetPageState.show { ShowMediaInfo(it) }
+                            }
+                          },
+                          onDismiss = menuState::dismiss,
+                        )
+                      }
+                    },
+              ) {
+                Icon(
+                  painter = painterResource(R.drawable.more_vert),
+                  contentDescription = stringResource(R.string.more_options),
+                  tint = Color.White,
+                  modifier = Modifier.size(18.dp),
+                )
+              }
+
+              // 2. Thumbs down / Dislike
+              Box(
+                contentAlignment = Alignment.Center,
+                modifier =
+                  Modifier.size(34.dp)
+                    .pressDepth(pressedScale = 0.94f, shape = CircleShape)
+                    .clip(CircleShape)
+                    .background(
+                      if (isDisliked) ColorOS17Tokens.LuminousAccent.copy(alpha = 0.22f)
+                      else clusterFill,
+                    )
+                    .border(
+                      1.dp,
+                      if (isDisliked) ColorOS17Tokens.LuminousAccent.copy(alpha = 0.5f)
+                      else clusterBorder,
+                      CircleShape,
+                    )
+                    .clickable {
+                      playerHaptics.performHapticFeedback(
+                        androidx.compose.ui.hapticfeedback.HapticFeedbackType.ContextClick,
+                      )
+                      onToggleDislike()
+                    },
+              ) {
+                Icon(
+                  painter =
+                    painterResource(
+                      if (isDisliked) R.drawable.thumb_down_filled else R.drawable.thumb_down,
+                    ),
+                  contentDescription = "Dislike",
+                  tint = if (isDisliked) ColorOS17Tokens.LuminousAccent else Color.White,
+                  modifier = Modifier.size(17.dp),
+                )
+              }
+
+              // 3. Heart / Like
+              Box(
+                contentAlignment = Alignment.Center,
+                modifier =
+                  Modifier.size(34.dp)
+                    .pressDepth(pressedScale = 0.94f, shape = CircleShape)
+                    .clip(CircleShape)
+                    .background(clusterFill)
+                    .border(1.dp, clusterBorder, CircleShape)
+                    .clickable {
+                      playerHaptics.performHapticFeedback(
+                        if (currentSong?.song?.liked == true)
+                          androidx.compose.ui.hapticfeedback.HapticFeedbackType.ToggleOff
+                        else androidx.compose.ui.hapticfeedback.HapticFeedbackType.ToggleOn,
+                      )
+                      playerConnection.toggleLike()
+                    },
+              ) {
+                HeartBurstIcon(
+                  isLiked = currentSong?.song?.liked == true,
+                  iconSize = 18.dp,
+                  unlikedColor = Color.White,
+                )
+              }
+            }
+          }
+        } else if (useNewPlayerDesign) {
           val applePillBg =
             when {
               isNothing -> nothingTokens.surface1
@@ -2167,11 +2364,7 @@ fun BottomSheetPlayer(
             if (isNothing) {
               Modifier.border(1.dp, nothingTokens.border, CircleShape)
             } else {
-              Modifier.rimLightBorder(
-                shape = CircleShape,
-                topAlpha = 0.13f,
-                bottomAlpha = 0.02f,
-              )
+              Modifier.border(1.dp, TextBackgroundColor.copy(alpha = 0.16f), CircleShape)
             }
 
           Row(
@@ -2529,6 +2722,41 @@ fun BottomSheetPlayer(
           },
           enabled = !isListenTogetherGuest,
           modifier = Modifier.fillMaxWidth().padding(horizontal = PlayerHorizontalPadding),
+        )
+      } else if (isFullBleedAmoled && sliderStyle != SliderStyle.WAVY) {
+        AquamorphicSeekBar(
+          value = (sliderPosition ?: effectivePosition).toFloat(),
+          valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
+          onValueChange = {
+            if (!isListenTogetherGuest) {
+              val pos = it.toLong()
+              sliderPosition = pos
+              emitScrubHaptic(pos)
+            }
+          },
+          onValueChangeFinished = {
+            lastScrubTickSec = -1L
+            if (!isListenTogetherGuest) {
+              sliderPosition?.let {
+                if (isCasting) {
+                  castHandler?.seekTo(it)
+                  lastManualSeekTime = System.currentTimeMillis()
+                } else if (isLanRemote) {
+                  lanSync.seekRemote(it)
+                  lastManualSeekTime = System.currentTimeMillis()
+                } else {
+                  playerConnection.seekTo(it)
+                }
+                position = it
+              }
+              sliderPosition = null
+            }
+          },
+          enabled = !isListenTogetherGuest,
+          activeColor = Color.White,
+          accentGlowColor = Color.White,
+          inactiveColor = Color.White.copy(alpha = 0.24f),
+          modifier = Modifier.padding(horizontal = PlayerHorizontalPadding),
         )
       } else {
         when (sliderStyle) {
@@ -3081,7 +3309,15 @@ fun BottomSheetPlayer(
 
       automixDebugOverlay()
 
-      Spacer(Modifier.height(if (useNewPlayerDesign) 24.dp else 12.dp))
+      Spacer(
+        Modifier.height(
+          when {
+            isFullBleedAmoled -> 16.dp
+            useNewPlayerDesign -> 24.dp
+            else -> 12.dp
+          },
+        ),
+      )
 
       AnimatedVisibility(
         visible = !isFullScreen,
@@ -3113,7 +3349,7 @@ fun BottomSheetPlayer(
                 )
               },
             )
-          } else if (showSeekButtons && !useNewPlayerDesign) {
+          } else if (showSeekButtons && !useNewPlayerDesign && !isFullBleedAmoled) {
             SeekButtons(
               enabled =
                 !isListenTogetherGuest &&
@@ -3139,7 +3375,332 @@ fun BottomSheetPlayer(
               },
             )
           }
-          if (useNewPlayerDesign) {
+          if (isFullBleedAmoled) {
+            val seekButtonsEnabled =
+              !isListenTogetherGuest &&
+                (if (isCasting) castDuration > 0
+                else if (isLanRemote) lanRemoteDuration > 0
+                else playerConnection.player.isCurrentMediaItemSeekable)
+            val seekBy: (Long) -> Unit = { offsetMs ->
+              val currentPosition =
+                if (isCasting) castPosition
+                else if (isLanRemote) lanRemotePosition else playerConnection.displayPosition
+              val currentDuration =
+                if (isCasting) castDuration
+                else if (isLanRemote) lanRemoteDuration else playerConnection.displayDuration
+              playerConnection.seekTo(
+                echo.music.iad1tya.playback.seekButtonTarget(
+                  currentPosition,
+                  currentDuration,
+                  offsetMs,
+                ),
+              )
+            }
+
+            val backInteractionSource = remember { MutableInteractionSource() }
+            val nextInteractionSource = remember { MutableInteractionSource() }
+            val playPauseInteractionSource = remember { MutableInteractionSource() }
+            val isPlayPausePressed by playPauseInteractionSource.collectIsPressedAsState()
+            val isBackPressed by backInteractionSource.collectIsPressedAsState()
+            val isNextPressed by nextInteractionSource.collectIsPressedAsState()
+            var backLongPressFired by remember { mutableStateOf(false) }
+            LaunchedEffect(isBackPressed) {
+              if (isBackPressed) {
+                backLongPressFired = false
+                delay(1000L)
+                backLongPressFired = true
+                playerConnection.skipToPreviousItem()
+              }
+            }
+
+            val transportReducedMotion = echo.music.iad1tya.ui.utils.LocalReducedMotion.current
+            val pressSpec =
+              if (transportReducedMotion) snap<Float>()
+              else tween<Float>(durationMillis = 100, easing = FastOutSlowInEasing)
+            val playPauseScale by
+              animateFloatAsState(
+                targetValue = if (isPlayPausePressed) 0.90f else 1f,
+                animationSpec = pressSpec,
+                label = "amoledPlayPauseScale",
+              )
+            val backButtonScale by
+              animateFloatAsState(
+                targetValue = if (isBackPressed) 0.90f else 1f,
+                animationSpec = pressSpec,
+                label = "amoledBackScale",
+              )
+            val nextButtonScale by
+              animateFloatAsState(
+                targetValue = if (isNextPressed) 0.90f else 1f,
+                animationSpec = pressSpec,
+                label = "amoledNextScale",
+              )
+
+            val prevEnabled = (canSkipPrevious || isLanRemote) && !isListenTogetherGuest
+            val nextEnabled = (canSkipNext || isLanRemote) && !isListenTogetherGuest
+
+            Row(
+              horizontalArrangement = Arrangement.spacedBy(if (showSeekButtons) 10.dp else 28.dp, Alignment.CenterHorizontally),
+              verticalAlignment = Alignment.CenterVertically,
+              modifier = Modifier.fillMaxWidth().padding(horizontal = PlayerHorizontalPadding),
+            ) {
+              if (showSeekButtons) {
+                IconButton(
+                  onClick = {
+                    playerHaptics.performHapticFeedback(
+                      androidx.compose.ui.hapticfeedback.HapticFeedbackType.VirtualKey,
+                    )
+                    seekBy(-10_000L)
+                  },
+                  enabled = seekButtonsEnabled,
+                  modifier = Modifier.size(44.dp),
+                ) {
+                  Icon(
+                    painter = painterResource(R.drawable.ic_replay_10),
+                    contentDescription = stringResource(R.string.seek_back_ten_seconds),
+                    tint = Color.White.copy(alpha = if (seekButtonsEnabled) 0.85f else 0.35f),
+                    modifier = Modifier.size(24.dp),
+                  )
+                }
+              }
+
+              // Previous (solid white, zero background circle)
+              Box(
+                contentAlignment = Alignment.Center,
+                modifier =
+                  Modifier.size(60.dp)
+                    .graphicsLayer {
+                      scaleX = backButtonScale
+                      scaleY = backButtonScale
+                    }
+                    .clickable(
+                      enabled = prevEnabled,
+                      interactionSource = backInteractionSource,
+                      indication = null,
+                    ) {
+                      playerHaptics.performHapticFeedback(
+                        androidx.compose.ui.hapticfeedback.HapticFeedbackType.VirtualKey,
+                      )
+                      if (backLongPressFired) backLongPressFired = false
+                      else playerConnection.seekToPrevious()
+                    },
+              ) {
+                Icon(
+                  painter = painterResource(R.drawable.apple_skip_previous),
+                  contentDescription = null,
+                  tint = Color.White.copy(alpha = if (prevEnabled) 1f else 0.35f),
+                  modifier = Modifier.size(38.dp),
+                )
+              }
+
+              // Play / Pause (large crisp solid white icon, zero background circle)
+              Box(
+                contentAlignment = Alignment.Center,
+                modifier =
+                  Modifier.size(80.dp)
+                    .graphicsLayer {
+                      scaleX = playPauseScale
+                      scaleY = playPauseScale
+                    }
+                    .clickable(
+                      interactionSource = playPauseInteractionSource,
+                      indication = null,
+                    ) {
+                      playerHaptics.performHapticFeedback(
+                        androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm,
+                      )
+                      if (isListenTogetherGuest) {
+                        playerConnection.toggleMute()
+                        return@clickable
+                      }
+                      if (isCasting) {
+                        if (castIsPlaying) castHandler?.pause() else castHandler?.play()
+                      } else if (!isLanRemote && playbackState == STATE_ENDED) {
+                        playerConnection.player.seekTo(0, 0)
+                        playerConnection.player.playWhenReady = true
+                      } else {
+                        playerConnection.togglePlayPause()
+                      }
+                    },
+              ) {
+                val playIconRes =
+                  when {
+                    isListenTogetherGuest -> if (isMuted) R.drawable.volume_off else R.drawable.volume_up
+                    !isLanRemote && playbackState == STATE_ENDED -> R.drawable.replay
+                    effectiveIsPlaying -> R.drawable.pause_applemusic
+                    else -> R.drawable.play_applemusic
+                  }
+                val playDesc =
+                  when {
+                    isListenTogetherGuest ->
+                      if (isMuted) stringResource(R.string.unmute)
+                      else stringResource(R.string.mute)
+                    effectiveIsPlaying -> stringResource(R.string.pause)
+                    else -> stringResource(R.string.play)
+                  }
+                AnimatedContent(
+                  targetState = playIconRes,
+                  transitionSpec = {
+                    if (transportReducedMotion) {
+                      fadeIn(snap()) togetherWith fadeOut(snap())
+                    } else {
+                      fadeIn(tween(durationMillis = 110, easing = FastOutSlowInEasing)) togetherWith
+                        fadeOut(tween(durationMillis = 80, easing = FastOutSlowInEasing))
+                    }
+                  },
+                  label = "amoledPlayPauseMorph",
+                ) { iconRes ->
+                  Icon(
+                    painter = painterResource(iconRes),
+                    contentDescription = playDesc,
+                    tint = Color.White,
+                    modifier = Modifier.size(58.dp),
+                  )
+                }
+              }
+
+              // Next (solid white, zero background circle)
+              Box(
+                contentAlignment = Alignment.Center,
+                modifier =
+                  Modifier.size(60.dp)
+                    .graphicsLayer {
+                      scaleX = nextButtonScale
+                      scaleY = nextButtonScale
+                    }
+                    .clickable(
+                      enabled = nextEnabled,
+                      interactionSource = nextInteractionSource,
+                      indication = null,
+                    ) {
+                      playerHaptics.performHapticFeedback(
+                        androidx.compose.ui.hapticfeedback.HapticFeedbackType.VirtualKey,
+                      )
+                      playerConnection.seekToNext()
+                    },
+              ) {
+                Icon(
+                  painter = painterResource(R.drawable.apple_skip_next),
+                  contentDescription = null,
+                  tint = Color.White.copy(alpha = if (nextEnabled) 1f else 0.35f),
+                  modifier = Modifier.size(38.dp),
+                )
+              }
+
+              if (showSeekButtons) {
+                IconButton(
+                  onClick = {
+                    playerHaptics.performHapticFeedback(
+                      androidx.compose.ui.hapticfeedback.HapticFeedbackType.VirtualKey,
+                    )
+                    seekBy(10_000L)
+                  },
+                  enabled = seekButtonsEnabled,
+                  modifier = Modifier.size(44.dp),
+                ) {
+                  Icon(
+                    painter = painterResource(R.drawable.ic_forward_10),
+                    contentDescription = stringResource(R.string.seek_forward_ten_seconds),
+                    tint = Color.White.copy(alpha = if (seekButtonsEnabled) 0.85f else 0.35f),
+                    modifier = Modifier.size(24.dp),
+                  )
+                }
+              }
+            }
+
+            if (!hidePlayerSlider) {
+              Spacer(modifier = Modifier.height(10.dp))
+
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = PlayerHorizontalPadding),
+              ) {
+                val volumeInteractionSource = remember { MutableInteractionSource() }
+                val isVolumeDragged by volumeInteractionSource.collectIsDraggedAsState()
+                val isVolumePressed by volumeInteractionSource.collectIsPressedAsState()
+                val isVolumeActive = isVolumeDragged || isVolumePressed
+
+                var dragVolume by remember { mutableFloatStateOf(systemVolume) }
+                val scope = rememberCoroutineScope()
+                LaunchedEffect(systemVolume) { if (!isVolumeActive) dragVolume = systemVolume }
+
+                val animatedSystemVolume by
+                  animateFloatAsState(
+                    targetValue = systemVolume,
+                    animationSpec = tween(130, easing = LinearOutSlowInEasing),
+                    label = "amoledSystemVolume",
+                  )
+                val volume =
+                  if (isCasting) castVolume
+                  else if (isVolumeActive) dragVolume
+                  else animatedSystemVolume
+
+                val volumeReducedMotion = echo.music.iad1tya.ui.utils.LocalReducedMotion.current
+                val volumeTrackHeight by
+                  animateDpAsState(
+                    targetValue = if (isVolumeActive) 5.5.dp else 3.5.dp,
+                    animationSpec =
+                      if (volumeReducedMotion) snap()
+                      else tween(durationMillis = 110, easing = FastOutSlowInEasing),
+                    label = "amoledVolumeTrackHeight",
+                  )
+                var lastVolumeStep by remember { mutableStateOf(-1) }
+
+                Icon(
+                  painter = painterResource(R.drawable.volume_mute),
+                  contentDescription = null,
+                  tint = Color.White.copy(alpha = 0.65f),
+                  modifier = Modifier.size(16.dp),
+                )
+
+                Spacer(Modifier.width(10.dp))
+
+                Slider(
+                  value = volume,
+                  onValueChange = { newVolume ->
+                    dragVolume = newVolume
+                    val newStep = (newVolume * maxSystemVolume).roundToInt()
+                    if (newStep != lastVolumeStep) {
+                      lastVolumeStep = newStep
+                      playerHaptics.performHapticFeedback(
+                        androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove,
+                      )
+                    }
+                    if (isCasting) {
+                      castHandler?.setVolume(newVolume)
+                    } else {
+                      scope.launch(Dispatchers.Default) {
+                        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, newStep, 0)
+                      }
+                    }
+                  },
+                  modifier = Modifier.weight(1f).height(24.dp),
+                  interactionSource = volumeInteractionSource,
+                  thumb = {},
+                  track = { sliderState ->
+                    PlayerSliderTrack(
+                      sliderState = sliderState,
+                      colors =
+                        SliderDefaults.colors(
+                          activeTrackColor = Color.White.copy(alpha = 0.90f),
+                          inactiveTrackColor = Color.White.copy(alpha = 0.22f),
+                        ),
+                      trackHeight = volumeTrackHeight,
+                    )
+                  },
+                )
+
+                Spacer(Modifier.width(10.dp))
+
+                Icon(
+                  painter = painterResource(R.drawable.volume_up),
+                  contentDescription = null,
+                  tint = Color.White.copy(alpha = 0.65f),
+                  modifier = Modifier.size(16.dp),
+                )
+              }
+            }
+          } else if (useNewPlayerDesign) {
             val seekButtonsEnabled =
               !isListenTogetherGuest &&
                 (if (isCasting) castDuration > 0
@@ -3385,11 +3946,7 @@ fun BottomSheetPlayer(
                       } else {
                         Modifier.clip(playPillShape)
                           .background(playPillFill)
-                          .rimLightBorder(
-                            shape = playPillShape,
-                            topAlpha = 0.14f,
-                            bottomAlpha = 0.02f,
-                          )
+                          .border(1.dp, TextBackgroundColor.copy(alpha = 0.14f), playPillShape)
                       },
                     )
                     .clickable(
@@ -4003,65 +4560,175 @@ fun BottomSheetPlayer(
             targetValue = if (isFullScreen) 0.dp else queueSheetState.collapsedBound,
             label = "bottomPadding",
           )
-        Column(
-          horizontalAlignment = Alignment.CenterHorizontally,
-          modifier =
-            Modifier.windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
-              .padding(bottom = bottomPadding)
-              .animateContentSize(),
-        ) {
+        if (isFullBleedAmoled) {
+          val portraitReducedMotion = echo.music.iad1tya.ui.utils.LocalReducedMotion.current
+          val currentSliderPosition by rememberUpdatedState(sliderPosition)
+          val sliderPositionProvider = remember { { currentSliderPosition } }
+          val isExpandedProvider = remember(state) { { state.isExpanded } }
+
           Box(
-            contentAlignment = Alignment.TopCenter,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.fillMaxSize().background(ColorOS17Tokens.AmoledBase),
           ) {
-            val currentSliderPosition by rememberUpdatedState(sliderPosition)
-            val sliderPositionProvider = remember { { currentSliderPosition } }
-            val isExpandedProvider = remember(state) { { state.isExpanded } }
-            AnimatedContent(
-              targetState = showInlineLyrics,
-              label = "Lyrics",
-              transitionSpec = { fadeIn() togetherWith fadeOut() },
-              modifier = Modifier.fillMaxSize(),
-            ) { showLyrics ->
-              if (showLyrics) {
-                InlineLyricsView(
-                  mediaMetadata = mediaMetadata,
-                  showLyrics = showLyrics,
-                  positionProvider = { effectivePosition },
-                )
-              } else {
-                val mixPulse =
-                  echo.music.iad1tya.ui.component.rememberMixPulse(
-                    active = mixStatus?.blending == true,
-                    bpm = mixStatus?.bpm ?: automixDebug?.outBpm,
-                  )
+            // Full-bleed edge-to-edge vertical artwork filling top ~63% (including status bar)
+            AnimatedVisibility(
+              visible = !showInlineLyrics,
+              enter = fadeIn(if (portraitReducedMotion) snap() else tween(180)),
+              exit = fadeOut(if (portraitReducedMotion) snap() else tween(140)),
+              modifier =
+                Modifier.fillMaxWidth()
+                  .fillMaxHeight(0.63f)
+                  .align(Alignment.TopCenter),
+            ) {
+              Box(modifier = Modifier.fillMaxSize()) {
                 Thumbnail(
                   sliderPositionProvider = sliderPositionProvider,
                   modifier =
                     Modifier.fillMaxSize()
-                      .graphicsLayer {
-                        scaleX = mixPulse.value
-                        scaleY = mixPulse.value
-                      }
                       .nestedScroll(state.preUpPostDownNestedScrollConnection),
                   isPlayerExpanded = isExpandedProvider,
                   isListenTogetherGuest = isListenTogetherGuest,
+                  fullBleed = true,
+                )
+
+                // Subtle top scrim so status bar icons remain legible over bright album art
+                Box(
+                  modifier =
+                    Modifier.fillMaxWidth()
+                      .fillMaxHeight(0.22f)
+                      .align(Alignment.TopCenter)
+                      .background(
+                        Brush.verticalGradient(
+                          colorStops =
+                            arrayOf(
+                              0.00f to Color.Black.copy(alpha = 0.44f),
+                              0.60f to Color.Black.copy(alpha = 0.14f),
+                              1.00f to Color.Transparent,
+                            ),
+                        ),
+                      ),
+                )
+
+                // Seamless bottom vertical gradient scrim melting into pure #000000 AMOLED
+                Box(
+                  modifier =
+                    Modifier.fillMaxSize()
+                      .background(
+                        Brush.verticalGradient(
+                          colorStops =
+                            arrayOf(
+                              0.00f to Color.Transparent,
+                              0.48f to Color.Transparent,
+                              0.66f to Color.Black.copy(alpha = 0.34f),
+                              0.80f to Color.Black.copy(alpha = 0.72f),
+                              0.92f to Color.Black.copy(alpha = 0.94f),
+                              1.00f to ColorOS17Tokens.AmoledBase,
+                            ),
+                        ),
+                      ),
                 )
               }
             }
+
+            // Foreground controls anchored cleanly over the #000000 lower canvas
+            Column(
+              horizontalAlignment = Alignment.CenterHorizontally,
+              modifier =
+                Modifier.fillMaxSize()
+                  .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
+                  .padding(bottom = bottomPadding),
+            ) {
+              if (showInlineLyrics) {
+                Box(
+                  modifier =
+                    Modifier.weight(1f)
+                      .fillMaxWidth()
+                      .statusBarsPadding()
+                      .padding(top = 8.dp),
+                ) {
+                  InlineLyricsView(
+                    mediaMetadata = mediaMetadata,
+                    showLyrics = true,
+                    positionProvider = { effectivePosition },
+                  )
+                }
+              } else {
+                Spacer(modifier = Modifier.weight(1f))
+              }
+
+              if (showLyricsOnPlayer && !showInlineLyrics && !isEpisode) {
+                PlayerSyncedLyricsView(
+                  mediaMetadata = mediaMetadata,
+                  positionProvider = { effectivePosition },
+                  modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                )
+              }
+
+              mediaMetadata?.let { controlsContent(it) }
+
+              Spacer(Modifier.height(10.dp))
+            }
           }
+        } else {
+          Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier =
+              Modifier.windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
+                .padding(bottom = bottomPadding)
+                .animateContentSize(),
+          ) {
+            Box(
+              contentAlignment = Alignment.TopCenter,
+              modifier = Modifier.weight(1f),
+            ) {
+              val currentSliderPosition by rememberUpdatedState(sliderPosition)
+              val sliderPositionProvider = remember { { currentSliderPosition } }
+              val isExpandedProvider = remember(state) { { state.isExpanded } }
+              AnimatedContent(
+                targetState = showInlineLyrics,
+                label = "Lyrics",
+                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                modifier = Modifier.fillMaxSize(),
+              ) { showLyrics ->
+                if (showLyrics) {
+                  InlineLyricsView(
+                    mediaMetadata = mediaMetadata,
+                    showLyrics = showLyrics,
+                    positionProvider = { effectivePosition },
+                  )
+                } else {
+                  val mixPulse =
+                    echo.music.iad1tya.ui.component.rememberMixPulse(
+                      active = mixStatus?.blending == true,
+                      bpm = mixStatus?.bpm ?: automixDebug?.outBpm,
+                    )
+                  Thumbnail(
+                    sliderPositionProvider = sliderPositionProvider,
+                    modifier =
+                      Modifier.fillMaxSize()
+                        .graphicsLayer {
+                          scaleX = mixPulse.value
+                          scaleY = mixPulse.value
+                        }
+                        .nestedScroll(state.preUpPostDownNestedScrollConnection),
+                    isPlayerExpanded = isExpandedProvider,
+                    isListenTogetherGuest = isListenTogetherGuest,
+                  )
+                }
+              }
+            }
 
-          if (showLyricsOnPlayer && !showInlineLyrics && !isEpisode) {
-            PlayerSyncedLyricsView(
-              mediaMetadata = mediaMetadata,
-              positionProvider = { effectivePosition },
-              modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-            )
+            if (showLyricsOnPlayer && !showInlineLyrics && !isEpisode) {
+              PlayerSyncedLyricsView(
+                mediaMetadata = mediaMetadata,
+                positionProvider = { effectivePosition },
+                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+              )
+            }
+
+            mediaMetadata?.let { controlsContent(it) }
+
+            Spacer(Modifier.height(if (useNewPlayerDesign) 30.dp else 8.dp))
           }
-
-          mediaMetadata?.let { controlsContent(it) }
-
-          Spacer(Modifier.height(if (useNewPlayerDesign) 30.dp else 8.dp))
         }
       }
     }
@@ -4383,13 +5050,13 @@ fun PlayerTopPill(
     when {
       isCyberpunk -> cyber.surface1
       isNothing -> tokens.surface1
-      else -> Color.Transparent
+      else -> Color.Black.copy(alpha = 0.42f)
     }
   val pillBorderColor =
     when {
       isCyberpunk -> cyber.glowBorder
       isNothing -> tokens.border
-      else -> contentColor.copy(alpha = 0.28f)
+      else -> Color.White.copy(alpha = 0.22f)
     }
   val selectedBgColor =
     when {
@@ -4401,13 +5068,13 @@ fun PlayerTopPill(
     when {
       isCyberpunk -> cyber.accentCyan
       isNothing -> tokens.textPrimary
-      else -> contentColor
+      else -> Color.White
     }
   val unselectedContentColor =
     when {
       isCyberpunk -> cyber.textSecondary
       isNothing -> tokens.textSecondary
-      else -> contentColor.copy(alpha = 0.65f)
+      else -> Color.White.copy(alpha = 0.68f)
     }
   val pillShape = if (isCyberpunk) cyber.pillShape else CircleShape
 
@@ -4415,21 +5082,8 @@ fun PlayerTopPill(
     shape = pillShape,
     color = pillContainerColor,
     contentColor = effectiveContentColor,
-    border = if (isNothing || isCyberpunk) BorderStroke(1.dp, pillBorderColor) else null,
-    modifier =
-      modifier
-        .pressDepth(pressedScale = 0.97f, shape = pillShape)
-        .then(
-          if (!isNothing && !isCyberpunk) {
-            Modifier.rimLightBorder(
-              shape = pillShape,
-              topAlpha = 0.14f,
-              bottomAlpha = 0.02f,
-            )
-          } else {
-            Modifier
-          },
-        ),
+    border = BorderStroke(1.dp, pillBorderColor),
+    modifier = modifier.pressDepth(pressedScale = 0.96f, shape = pillShape),
   ) {
     Row(
       verticalAlignment = Alignment.CenterVertically,
@@ -4594,9 +5248,9 @@ private fun BestPartPill(
   val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
   val isNothing = MaterialTheme.isNothingTheme
   val tokens = MaterialTheme.nothing
-  val pillContainerColor = if (isNothing) tokens.surface1 else Color.Transparent
-  val pillBorderColor = if (isNothing) tokens.border else contentColor.copy(alpha = 0.28f)
-  val effectiveContentColor = if (isNothing) tokens.textPrimary else contentColor
+  val pillContainerColor = if (isNothing) tokens.surface1 else Color.Black.copy(alpha = 0.42f)
+  val pillBorderColor = if (isNothing) tokens.border else Color.White.copy(alpha = 0.22f)
+  val effectiveContentColor = if (isNothing) tokens.textPrimary else Color.White
 
   var bestPartMs by remember(songId) { mutableStateOf<Long?>(null) }
   LaunchedEffect(songId, durationMs, isLocal) {
@@ -4651,20 +5305,8 @@ private fun BestPartPill(
       shape = CircleShape,
       color = pillContainerColor,
       contentColor = effectiveContentColor,
-      border = if (isNothing) BorderStroke(1.dp, pillBorderColor) else null,
-      modifier =
-        Modifier.pressDepth(pressedScale = 0.97f, shape = CircleShape)
-          .then(
-            if (!isNothing) {
-              Modifier.rimLightBorder(
-                shape = CircleShape,
-                topAlpha = 0.14f,
-                bottomAlpha = 0.02f,
-              )
-            } else {
-              Modifier
-            },
-          ),
+      border = BorderStroke(1.dp, pillBorderColor),
+      modifier = Modifier.pressDepth(pressedScale = 0.96f, shape = CircleShape),
     ) {
       Row(
         verticalAlignment = Alignment.CenterVertically,

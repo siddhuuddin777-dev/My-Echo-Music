@@ -1,7 +1,9 @@
 package echo.music.iad1tya.ui.component
 
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -19,12 +21,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
-import echo.music.iad1tya.ui.theme.MotionTokens
-import echo.music.iad1tya.ui.utils.LocalIsPowerSaveMode
 import echo.music.iad1tya.ui.utils.LocalReducedMotion
 
 /**
@@ -37,10 +36,10 @@ fun computeScrubFraction(value: Float, start: Float, endInclusive: Float): Float
 }
 
 /**
- * Sleek ColorOS 17 Aquamorphic slim scrubber replacing the legacy Material3 default slider:
- * - Thin luminous track at rest (`3.5.dp`) with hidden thumb for minimal visual clutter.
- * - Softly thickens to `8.dp` on touch/drag via `MotionTokens.snappyDp` and reveals a subtle pill
- *   thumb with low-power glow halo (zero halo in Battery Saver).
+ * Minimal AMOLED flat horizontal progress bar:
+ * - Thin flat white active track over muted gray inactive track.
+ * - Minimal crisp vertical tick/line thumb that grows cleanly while dragging.
+ * - Zero glow halos and crisp zero-overshoot 120Hz transitions.
  */
 @Composable
 fun AquamorphicSeekBar(
@@ -51,11 +50,10 @@ fun AquamorphicSeekBar(
   enabled: Boolean = true,
   activeColor: Color = Color.White,
   accentGlowColor: Color = Color.White,
-  inactiveColor: Color = Color.White.copy(alpha = 0.18f),
+  inactiveColor: Color = Color.White.copy(alpha = 0.24f),
   onDragStateChange: (Boolean) -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
-  val isPowerSaveMode = LocalIsPowerSaveMode.current
   val reducedMotion = LocalReducedMotion.current
   var isDragging by remember { mutableStateOf(false) }
 
@@ -65,17 +63,26 @@ fun AquamorphicSeekBar(
   val currentOnDragStateChange by rememberUpdatedState(onDragStateChange)
 
   val fraction = computeScrubFraction(value, valueRange.start, valueRange.endInclusive)
+  val animSpecDp =
+    if (reducedMotion) snap<androidx.compose.ui.unit.Dp>()
+    else tween<androidx.compose.ui.unit.Dp>(durationMillis = 120, easing = FastOutSlowInEasing)
   val trackHeight by
     animateDpAsState(
-      targetValue = if (isDragging) 8.dp else 3.5.dp,
-      animationSpec = MotionTokens.snappyDp(reducedMotion),
-      label = "aquamorphicTrackHeight",
+      targetValue = if (isDragging) 4.5.dp else 3.dp,
+      animationSpec = animSpecDp,
+      label = "minimalSeekTrackHeight",
     )
-  val thumbVisibility by
-    animateFloatAsState(
-      targetValue = if (isDragging) 1f else 0f,
-      animationSpec = MotionTokens.snappyFloat(reducedMotion),
-      label = "aquamorphicThumbVisibility",
+  val thumbHeight by
+    animateDpAsState(
+      targetValue = if (isDragging) 16.dp else 12.dp,
+      animationSpec = animSpecDp,
+      label = "minimalSeekThumbHeight",
+    )
+  val thumbWidth by
+    animateDpAsState(
+      targetValue = if (isDragging) 3.5.dp else 2.5.dp,
+      animationSpec = animSpecDp,
+      label = "minimalSeekThumbWidth",
     )
 
   fun emitAtX(x: Float, width: Float) {
@@ -137,13 +144,13 @@ fun AquamorphicSeekBar(
           },
         ),
   ) {
-    Canvas(modifier = Modifier.fillMaxWidth().height(24.dp)) {
+    Canvas(modifier = Modifier.fillMaxWidth().height(20.dp)) {
       val cy = size.height * 0.5f
       val trackH = trackHeight.toPx()
       val radius = CornerRadius(trackH * 0.5f, trackH * 0.5f)
       val activeWidth = (size.width * fraction).coerceIn(0f, size.width)
 
-      // Inactive frosted track
+      // Muted flat inactive track
       drawRoundRect(
         color = inactiveColor,
         topLeft = Offset(0f, cy - trackH * 0.5f),
@@ -151,65 +158,26 @@ fun AquamorphicSeekBar(
         cornerRadius = radius,
       )
 
+      // Clean solid active track
       if (activeWidth > 0f) {
-        // Subtle luminous ambient edge glow while dragging (skipped in Power Save Mode)
-        if (!isPowerSaveMode && thumbVisibility > 0.02f) {
-          val glowH = trackH * 2.2f
-          drawRoundRect(
-            brush =
-              Brush.horizontalGradient(
-                listOf(
-                  accentGlowColor.copy(alpha = 0.08f * thumbVisibility),
-                  accentGlowColor.copy(alpha = 0.28f * thumbVisibility),
-                ),
-                startX = 0f,
-                endX = activeWidth,
-              ),
-            topLeft = Offset(0f, cy - glowH * 0.5f),
-            size = Size(activeWidth, glowH),
-            cornerRadius = CornerRadius(glowH * 0.5f, glowH * 0.5f),
-          )
-        }
-
-        // Luminous active track
-        val activeBrush =
-          if (isPowerSaveMode) {
-            Brush.horizontalGradient(listOf(activeColor, activeColor))
-          } else {
-            Brush.horizontalGradient(
-              listOf(
-                androidx.compose.ui.graphics.lerp(accentGlowColor, activeColor, 0.45f),
-                activeColor,
-              ),
-              startX = 0f,
-              endX = activeWidth.coerceAtLeast(1f),
-            )
-          }
         drawRoundRect(
-          brush = activeBrush,
+          color = activeColor,
           topLeft = Offset(0f, cy - trackH * 0.5f),
           size = Size(activeWidth, trackH),
           cornerRadius = radius,
         )
       }
 
-      // Minimal thumb hidden at rest, gracefully revealed on drag
-      if (thumbVisibility > 0.02f) {
-        val thumbRadius = (trackH * 0.85f).coerceAtLeast(5.5.dp.toPx()) * thumbVisibility
-        val cx = activeWidth.coerceIn(thumbRadius, (size.width - thumbRadius).coerceAtLeast(thumbRadius))
-        if (!isPowerSaveMode) {
-          drawCircle(
-            color = accentGlowColor.copy(alpha = 0.24f * thumbVisibility),
-            radius = thumbRadius * 1.65f,
-            center = Offset(cx, cy),
-          )
-        }
-        drawCircle(
-          color = Color.White.copy(alpha = thumbVisibility),
-          radius = thumbRadius,
-          center = Offset(cx, cy),
-        )
-      }
+      // Minimal vertical tick/line thumb
+      val tW = thumbWidth.toPx()
+      val tH = thumbHeight.toPx()
+      val tx = (activeWidth - tW * 0.5f).coerceIn(0f, (size.width - tW).coerceAtLeast(0f))
+      drawRoundRect(
+        color = activeColor,
+        topLeft = Offset(tx, cy - tH * 0.5f),
+        size = Size(tW, tH),
+        cornerRadius = CornerRadius(tW * 0.5f, tW * 0.5f),
+      )
     }
   }
 }
