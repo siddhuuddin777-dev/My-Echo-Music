@@ -1299,12 +1299,46 @@ fun BottomSheetPlayer(
 
   val isFullBleedAmoled = !isNothing && !isCyberpunk
   val isPortraitPlayer = LocalConfiguration.current.orientation != Configuration.ORIENTATION_LANDSCAPE
+  val isPosterStyle =
+    isFullBleedAmoled &&
+      isPortraitPlayer &&
+      playerBackground == PlayerBackgroundStyle.APPLE_MUSIC &&
+      !isPowerSaveMode
+  val reducedMotionForBackdrop = echo.music.iad1tya.ui.utils.LocalReducedMotion.current
+
+  val playerDominantRaw by
+    rememberDominantArtworkColor(
+      artworkUrl = mediaMetadata?.thumbnailUrl,
+      fallbackColor = ColorOS17Tokens.LuminousAccent,
+      enabled = !isNothing && !isCyberpunk && !isPowerSaveMode,
+    )
+  val playerAmbientGlowColorRaw =
+    remember(playerDominantRaw, isPowerSaveMode) {
+      if (isPowerSaveMode) Color.Transparent
+      else Color(clampAmbientGlowRgb(playerDominantRaw.toArgb(), maxLuminance = 0.34f))
+    }
+  val playerAmbientGlowColor by
+    animateColorAsState(
+      targetValue = playerAmbientGlowColorRaw,
+      animationSpec =
+        if (reducedMotionForBackdrop) snap()
+        else tween(durationMillis = 700, easing = FastOutSlowInEasing),
+      label = "playerAmbientGlowColor",
+    )
 
   val bottomSheetBackgroundColor =
     when {
       isNothing -> nothingTokens.canvas
-      isFullBleedAmoled && isPortraitPlayer -> ColorOS17Tokens.AmoledBase
-      isPowerSaveMode || isLocalMedia -> ColorOS17Tokens.AmoledBase
+      isPowerSaveMode -> ColorOS17Tokens.AmoledBase
+      isPosterStyle ->
+        if (playerAmbientGlowColor != Color.Transparent) {
+          androidx.compose.ui.graphics.lerp(playerAmbientGlowColor, Color.Black, 0.25f)
+        } else {
+          ColorOS17Tokens.AmoledBase
+        }
+      isFullBleedAmoled && playerBackground == PlayerBackgroundStyle.DEFAULT ->
+        ColorOS17Tokens.AmoledBase
+      isLocalMedia -> ColorOS17Tokens.AmoledBase
       playerBackground == PlayerBackgroundStyle.APPLE_MUSIC ||
         playerBackground == PlayerBackgroundStyle.LIVE_MESH ||
         playerBackground == PlayerBackgroundStyle.LIQUID_GLASS -> ColorOS17Tokens.AmoledBase
@@ -1315,18 +1349,6 @@ fun BottomSheetPlayer(
           PlayerBackgroundStyle.GLOW_ANIMATED,
         ) -> MaterialTheme.colorScheme.surfaceContainer
       else -> if (useBlackBackground) ColorOS17Tokens.AmoledBase else MaterialTheme.colorScheme.surfaceContainer
-    }
-
-  val playerDominantRaw by
-    rememberDominantArtworkColor(
-      artworkUrl = mediaMetadata?.thumbnailUrl,
-      fallbackColor = ColorOS17Tokens.LuminousAccent,
-      enabled = !isNothing && !isCyberpunk && !isPowerSaveMode && !isPortraitPlayer,
-    )
-  val playerAmbientGlowColor =
-    remember(playerDominantRaw, isPowerSaveMode, isFullBleedAmoled, isPortraitPlayer) {
-      if (isPowerSaveMode || (isFullBleedAmoled && isPortraitPlayer)) Color.Transparent
-      else Color(clampAmbientGlowRgb(playerDominantRaw.toArgb(), maxLuminance = 0.34f))
     }
 
   val backgroundAlphaProvider = remember(state) { { state.progress.coerceIn(0f, 1f) } }
@@ -1340,7 +1362,7 @@ fun BottomSheetPlayer(
         mediaMetadata?.thumbnailUrl
           ?: playerConnection.player.currentMediaItem?.mediaMetadata?.artworkUri?.toString()
       Box(modifier = Modifier.fillMaxSize().background(bottomSheetBackgroundColor)) {
-        if (!isNothing && !isPowerSaveMode && !(isFullBleedAmoled && isPortraitPlayer) && playerAmbientGlowColor != Color.Transparent) {
+        if (!isNothing && !isPowerSaveMode && !isPosterStyle && playerAmbientGlowColor != Color.Transparent) {
           Box(
             modifier =
               Modifier.fillMaxSize()
@@ -1354,7 +1376,7 @@ fun BottomSheetPlayer(
                 ),
           )
         }
-        if (!isNothing && !isPowerSaveMode && !(isFullBleedAmoled && isPortraitPlayer)) {
+        if (!isNothing && !isPowerSaveMode) {
           when (playerBackground) {
             PlayerBackgroundStyle.BLUR -> {
               AnimatedContent(
@@ -1576,7 +1598,7 @@ fun BottomSheetPlayer(
             PlayerBackgroundStyle.APPLE_MUSIC -> {
               val driftX = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
               val driftY = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-              val driftScale = remember { androidx.compose.runtime.mutableFloatStateOf(1.18f) }
+              val driftScale = remember { androidx.compose.runtime.mutableFloatStateOf(1.24f) }
               LaunchedEffect(isPlaying, state.isCollapsed, isAppInForeground, isPowerSaveMode) {
                 if (!isPlaying || state.isCollapsed || !isAppInForeground || isPowerSaveMode) {
                   return@LaunchedEffect
@@ -1585,69 +1607,99 @@ fun BottomSheetPlayer(
                 while (true) {
                   androidx.compose.runtime.withFrameNanos { nowNs ->
                     val t = ((nowNs - startNs) / 1_000_000_000f)
-                    driftX.floatValue = kotlin.math.sin(t * 0.22f) * 32f
-                    driftY.floatValue = kotlin.math.cos(t * 0.17f) * 24f
-                    driftScale.floatValue = 1.18f + kotlin.math.sin(t * 0.13f) * 0.06f
+                    driftX.floatValue = kotlin.math.sin(t * 0.22f) * 28f
+                    driftY.floatValue = kotlin.math.cos(t * 0.17f) * 20f
+                    driftScale.floatValue = 1.24f + kotlin.math.sin(t * 0.13f) * 0.05f
                   }
                 }
               }
-              AnimatedContent(
-                targetState = backgroundThumbnailUrl,
-                transitionSpec = { fadeIn(tween(1200)).togetherWith(fadeOut(tween(1200))) },
-                label = "appleMusicBackground",
-              ) { thumbnailUrl ->
-                if (thumbnailUrl != null) {
-                  Box(
-                    modifier =
-                      Modifier.fillMaxSize().graphicsLayer { alpha = backgroundAlphaProvider() },
-                  ) {
-                    AsyncImage(
-                      model =
-                        ImageRequest.Builder(context)
-                          .data(thumbnailUrl)
-                          .size(160, 160)
-                          .allowHardware(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
-                          .build(),
-                      contentDescription = null,
-                      contentScale = ContentScale.Crop,
-                      modifier =
-                        Modifier.fillMaxSize()
-                          .graphicsLayer {
-                            scaleX = driftScale.floatValue
-                            scaleY = driftScale.floatValue
-                            translationX = driftX.floatValue
-                            translationY = driftY.floatValue
-                          }
-                          .blur(120.dp),
-                    )
-
-                    if (!isEpisode && enableCanvas && canvasArtwork != null && showCanvas && !showInlineLyrics) {
-                      CanvasArtworkPlayer(
-                        primaryUrl = canvasArtwork?.animated,
-                        fallbackUrl = canvasArtwork?.videoUrl,
-                        isPlaying = isPlaying,
-                        clipStartMs = canvasArtwork?.clipStartMs,
-                        clipEndMs = canvasArtwork?.clipEndMs,
-                        modifier = Modifier.fillMaxSize().alpha(0.35f).blur(24.dp),
+              val appleMusicReducedMotion = reducedMotionForBackdrop
+              Box(
+                modifier =
+                  Modifier.fillMaxSize()
+                    .graphicsLayer { alpha = backgroundAlphaProvider() }
+                    .background(
+                      Brush.verticalGradient(
+                        colorStops =
+                          arrayOf(
+                            0.00f to
+                              if (playerAmbientGlowColor != Color.Transparent) playerAmbientGlowColor
+                              else Color(0xFF1A1A1E),
+                            1.00f to
+                              if (playerAmbientGlowColor != Color.Transparent) {
+                                androidx.compose.ui.graphics.lerp(
+                                  playerAmbientGlowColor,
+                                  Color.Black,
+                                  0.32f,
+                                )
+                              } else {
+                                Color(0xFF0E0E12)
+                              },
+                          ),
+                      ),
+                    ),
+              ) {
+                AnimatedContent(
+                  targetState = backgroundThumbnailUrl,
+                  transitionSpec = {
+                    if (appleMusicReducedMotion) {
+                      fadeIn(snap()).togetherWith(fadeOut(snap()))
+                    } else {
+                      fadeIn(tween(800, easing = FastOutSlowInEasing)).togetherWith(
+                        fadeOut(tween(800, easing = FastOutSlowInEasing)),
                       )
                     }
+                  },
+                  label = "appleMusicBackground",
+                ) { thumbnailUrl ->
+                  if (thumbnailUrl != null) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                      AsyncImage(
+                        model =
+                          ImageRequest.Builder(context)
+                            .data(thumbnailUrl)
+                            .size(160, 160)
+                            .allowHardware(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+                            .build(),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier =
+                          Modifier.fillMaxSize()
+                            .graphicsLayer {
+                              scaleX = driftScale.floatValue
+                              scaleY = driftScale.floatValue
+                              translationX = driftX.floatValue
+                              translationY = driftY.floatValue
+                            }
+                            .blur(80.dp),
+                      )
 
-                    Box(
-                      modifier =
-                        Modifier.fillMaxSize()
-                          .background(
-                            Brush.verticalGradient(
-                              colorStops =
-                                arrayOf(
-                                  0.00f to Color.Black.copy(alpha = 0.22f),
-                                  0.45f to Color.Black.copy(alpha = 0.34f),
-                                  1.00f to Color.Black.copy(alpha = 0.58f),
-                                ),
-                            ),
-                          ),
-                    )
+                      if (
+                        !isPosterStyle &&
+                          !isEpisode &&
+                          enableCanvas &&
+                          canvasArtwork != null &&
+                          showCanvas &&
+                          !showInlineLyrics
+                      ) {
+                        CanvasArtworkPlayer(
+                          primaryUrl = canvasArtwork?.animated,
+                          fallbackUrl = canvasArtwork?.videoUrl,
+                          isPlaying = isPlaying,
+                          clipStartMs = canvasArtwork?.clipStartMs,
+                          clipEndMs = canvasArtwork?.clipEndMs,
+                          modifier = Modifier.fillMaxSize().alpha(0.35f).blur(24.dp),
+                        )
+                      }
+                    }
                   }
                 }
+
+                // Subtle uniform dark translucent scrim for crisp white icon/text contrast
+                Box(
+                  modifier =
+                    Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.25f)),
+                )
               }
             }
             PlayerBackgroundStyle.LIVE_MESH,
@@ -4560,7 +4612,118 @@ fun BottomSheetPlayer(
             targetValue = if (isFullScreen) 0.dp else queueSheetState.collapsedBound,
             label = "bottomPadding",
           )
-        if (isFullBleedAmoled) {
+        if (isPosterStyle) {
+          val portraitReducedMotion = echo.music.iad1tya.ui.utils.LocalReducedMotion.current
+          val currentSliderPosition by rememberUpdatedState(sliderPosition)
+          val sliderPositionProvider = remember { { currentSliderPosition } }
+          val isExpandedProvider = remember(state) { { state.isExpanded } }
+
+          // Transparent root so BottomSheet's full-screen blur(80.dp) backdrop shows everywhere
+          Box(modifier = Modifier.fillMaxSize()) {
+            // Full-bleed edge-to-edge vertical poster extending behind status bar & drag handle
+            AnimatedVisibility(
+              visible = !showInlineLyrics,
+              enter = fadeIn(if (portraitReducedMotion) snap() else tween(180)),
+              exit = fadeOut(if (portraitReducedMotion) snap() else tween(140)),
+              modifier =
+                Modifier.fillMaxWidth()
+                  .fillMaxHeight(0.66f)
+                  .align(Alignment.TopCenter),
+            ) {
+              Box(
+                modifier =
+                  Modifier.fillMaxSize()
+                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                      drawContent()
+                      drawRect(
+                        brush =
+                          Brush.verticalGradient(
+                            colorStops =
+                              arrayOf(
+                                0.00f to Color.Black,
+                                0.46f to Color.Black,
+                                0.60f to Color.Black.copy(alpha = 0.85f),
+                                0.74f to Color.Black.copy(alpha = 0.50f),
+                                0.87f to Color.Black.copy(alpha = 0.18f),
+                                0.96f to Color.Black.copy(alpha = 0.04f),
+                                1.00f to Color.Transparent,
+                              ),
+                          ),
+                        blendMode = BlendMode.DstIn,
+                      )
+                    },
+              ) {
+                Thumbnail(
+                  sliderPositionProvider = sliderPositionProvider,
+                  modifier =
+                    Modifier.fillMaxSize()
+                      .nestedScroll(state.preUpPostDownNestedScrollConnection),
+                  isPlayerExpanded = isExpandedProvider,
+                  isListenTogetherGuest = isListenTogetherGuest,
+                  fullBleed = true,
+                )
+
+                // Subtle top scrim so status bar icons remain legible over bright album art
+                Box(
+                  modifier =
+                    Modifier.fillMaxWidth()
+                      .fillMaxHeight(0.20f)
+                      .align(Alignment.TopCenter)
+                      .background(
+                        Brush.verticalGradient(
+                          colorStops =
+                            arrayOf(
+                              0.00f to Color.Black.copy(alpha = 0.34f),
+                              0.60f to Color.Black.copy(alpha = 0.10f),
+                              1.00f to Color.Transparent,
+                            ),
+                        ),
+                      ),
+                )
+              }
+            }
+
+            // Foreground controls anchored in their exact existing positions
+            Column(
+              horizontalAlignment = Alignment.CenterHorizontally,
+              modifier =
+                Modifier.fillMaxSize()
+                  .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
+                  .padding(bottom = bottomPadding),
+            ) {
+              if (showInlineLyrics) {
+                Box(
+                  modifier =
+                    Modifier.weight(1f)
+                      .fillMaxWidth()
+                      .statusBarsPadding()
+                      .padding(top = 8.dp),
+                ) {
+                  InlineLyricsView(
+                    mediaMetadata = mediaMetadata,
+                    showLyrics = true,
+                    positionProvider = { effectivePosition },
+                  )
+                }
+              } else {
+                Spacer(modifier = Modifier.weight(1f))
+              }
+
+              if (showLyricsOnPlayer && !showInlineLyrics && !isEpisode) {
+                PlayerSyncedLyricsView(
+                  mediaMetadata = mediaMetadata,
+                  positionProvider = { effectivePosition },
+                  modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                )
+              }
+
+              mediaMetadata?.let { controlsContent(it) }
+
+              Spacer(Modifier.height(10.dp))
+            }
+          }
+        } else if (isFullBleedAmoled && isPowerSaveMode) {
           val portraitReducedMotion = echo.music.iad1tya.ui.utils.LocalReducedMotion.current
           val currentSliderPosition by rememberUpdatedState(sliderPosition)
           val sliderPositionProvider = remember { { currentSliderPosition } }
@@ -4569,7 +4732,6 @@ fun BottomSheetPlayer(
           Box(
             modifier = Modifier.fillMaxSize().background(ColorOS17Tokens.AmoledBase),
           ) {
-            // Full-bleed edge-to-edge vertical artwork filling top ~63% (including status bar)
             AnimatedVisibility(
               visible = !showInlineLyrics,
               enter = fadeIn(if (portraitReducedMotion) snap() else tween(180)),
@@ -4590,7 +4752,6 @@ fun BottomSheetPlayer(
                   fullBleed = true,
                 )
 
-                // Subtle top scrim so status bar icons remain legible over bright album art
                 Box(
                   modifier =
                     Modifier.fillMaxWidth()
@@ -4608,7 +4769,6 @@ fun BottomSheetPlayer(
                       ),
                 )
 
-                // Seamless bottom vertical gradient scrim melting into pure #000000 AMOLED
                 Box(
                   modifier =
                     Modifier.fillMaxSize()
@@ -4629,7 +4789,6 @@ fun BottomSheetPlayer(
               }
             }
 
-            // Foreground controls anchored cleanly over the #000000 lower canvas
             Column(
               horizontalAlignment = Alignment.CenterHorizontally,
               modifier =

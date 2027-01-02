@@ -4,26 +4,34 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import echo.music.iad1tya.extensions.toEnum
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+
+/**
+ * Process-scoped IO writer so DataStore edits are never cancelled mid-flight when a user picks a
+ * setting (such as Player background style) and immediately navigates back or restarts the app.
+ */
+@PublishedApi
+internal val dataStoreWriteScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
 @Composable
 fun <T> rememberPreference(
   key: Preferences.Key<T>,
   defaultValue: T,
 ): MutableState<T> {
-  val context = LocalContext.current
-  val coroutineScope = rememberCoroutineScope()
+  val appContext = LocalContext.current.applicationContext
 
   val state =
-    remember(key) {
-        context.dataStore.data
+    remember(appContext, key, defaultValue) {
+        appContext.dataStore.data
           .map { prefs ->
             val value =
               try {
@@ -46,12 +54,12 @@ fun <T> rememberPreference(
       }
       .collectAsState(initial = defaultValue)
 
-  return remember(key) {
+  return remember(appContext, key) {
     object : MutableState<T> {
       override var value: T
         get() = state.value
         set(value) {
-          coroutineScope.launch { context.dataStore.edit { it[key] = value } }
+          dataStoreWriteScope.launch { appContext.dataStore.edit { it[key] = value } }
         }
 
       override fun component1() = value
@@ -66,12 +74,11 @@ inline fun <reified T : Enum<T>> rememberEnumPreference(
   key: Preferences.Key<String>,
   defaultValue: T,
 ): MutableState<T> {
-  val context = LocalContext.current
-  val coroutineScope = rememberCoroutineScope()
+  val appContext = LocalContext.current.applicationContext
 
   val state =
-    remember(key) {
-        context.dataStore.data
+    remember(appContext, key, defaultValue) {
+        appContext.dataStore.data
           .map { prefs ->
             val value =
               try {
@@ -87,12 +94,12 @@ inline fun <reified T : Enum<T>> rememberEnumPreference(
       }
       .collectAsState(initial = defaultValue)
 
-  return remember(key) {
+  return remember(appContext, key) {
     object : MutableState<T> {
       override var value: T
         get() = state.value
         set(value) {
-          coroutineScope.launch { context.dataStore.edit { it[key] = value.name } }
+          dataStoreWriteScope.launch { appContext.dataStore.edit { it[key] = value.name } }
         }
 
       override fun component1() = value
